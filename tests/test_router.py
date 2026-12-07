@@ -952,3 +952,31 @@ async def test_a_page_closed_while_the_answer_streams_still_leaves_an_audit_row(
     assert len(rows) == 1
     assert rows[0].detail.endswith(" interrupted")
     assert "50810112354" not in rows[0].detail
+
+
+async def test_the_audit_row_says_when_the_arbiter_masked(turn_setup, monkeypatch):
+    """An administrator who switches the arbiter on reads from which message it masked."""
+    from polgate import masking
+
+    session, conversation, user, anonymizer, policy = turn_setup
+    monkeypatch.setattr(get_settings(), "arbiter", True)
+    monkeypatch.setattr(masking, "arbiter_available", lambda directory: True)
+
+    await _collect(session, conversation, user, anonymizer, policy, ["ok"], [])
+
+    row = session.exec(select(AuditEvent).where(AuditEvent.event == "message_sent")).one()
+    assert row.detail.startswith("judge=")
+    assert " arbiter" in row.detail
+
+
+async def test_the_audit_row_names_no_arbiter_that_could_not_run(turn_setup, monkeypatch):
+    from polgate import masking
+
+    session, conversation, user, anonymizer, policy = turn_setup
+    monkeypatch.setattr(get_settings(), "arbiter", True)
+    monkeypatch.setattr(masking, "arbiter_available", lambda directory: False)
+
+    await _collect(session, conversation, user, anonymizer, policy, ["ok"], [])
+
+    row = session.exec(select(AuditEvent).where(AuditEvent.event == "message_sent")).one()
+    assert "arbiter" not in row.detail

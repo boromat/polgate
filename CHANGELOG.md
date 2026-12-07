@@ -18,7 +18,8 @@ All notable changes to this project are recorded here. The format follows
   it needs, `pip install -e ".[arbiter]"` installs them from source, and the README says how to
   make the export. Asked for and unable to run, because a piece is missing or `SPACY_MODEL` is not
   `pl_core_news_md`, the hub masks with the spaCy model alone, and the admin dashboard, `run.sh`
-  and `start.bat` say why. The leak evaluation gives the same numbers with it, in about 1.3 times
+  and `start.bat` say why. The audit row of every message it masked says `arbiter`, so the trail
+  shows from when it ran. The leak evaluation gives the same numbers with it, in about 1.3 times
   the time.
 
 ### Fixed

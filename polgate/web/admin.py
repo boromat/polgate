@@ -71,7 +71,7 @@ def dashboard(
         default_password=uses_bootstrap_password(admin),
         masking_off=masking_is_off(policy),
         arbiter_warning=ARBITER_WARNINGS.get(arbiter_problem or ""),
-        arbiter_on=settings.arbiter and arbiter_problem is None,
+        arbiter_on=masking.arbiter_masks(settings),
     )
 
 
