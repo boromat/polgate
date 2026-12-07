@@ -1,6 +1,7 @@
 # Two stages: the wheel and the spaCy model are built once, the runtime image keeps neither pip's
-# cache nor the build tools.
-FROM python:3.12-slim AS build
+# cache nor the build tools. Python 3.14 rather than 3.15: onnxruntime, which the arbiter needs, has
+# no wheels for 3.15 yet.
+FROM python:3.14-slim AS build
 
 WORKDIR /app
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
@@ -17,7 +18,7 @@ RUN python -m venv /opt/venv \
  && /opt/venv/bin/python -m spacy download pl_core_news_md
 
 
-FROM python:3.12-slim AS runtime
+FROM python:3.14-slim AS runtime
 
 # Tesseract is what makes scanned uploads readable; without it the hub reports "OCR unavailable".
 RUN apt-get update \
