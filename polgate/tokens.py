@@ -11,10 +11,30 @@ from __future__ import annotations
 
 import re
 
+from polanon.policy import TOKEN_PATTERN
 from polanon.stream_restore import RESTORED_TOKEN_PATTERN
 
 #: A token, with the case a model may write after a colon.
 WRITTEN_TOKEN_RE = re.compile(RESTORED_TOKEN_PATTERN)
+
+
+def _unnamed(pattern: str) -> str:
+    """Return `pattern` with its named groups made plain, so that a regex can hold it twice."""
+    return re.sub(r"\(\?P<\w+>", "(?:", pattern)
+
+
+#: A token as a title draws it: a written token, or a token whose colon holds another one.
+#: polanon masks a name typed after a token's colon, ``<OSOBA_1:Kubiak>``, as
+#: ``<OSOBA_1:<OSOBA_2>>``; read as a token inside text, a title showed ``OSOBA_1:`` and ``>``
+#: beside the bar, and one that opened with it lost its ``<``. Only for drawing: the check, the
+#: fingerprints and the restore read :data:`WRITTEN_TOKEN_RE`, as polanon does.
+DRAWN_TOKEN_RE = re.compile(
+    _unnamed(TOKEN_PATTERN).removesuffix(">")
+    + ":"
+    + _unnamed(RESTORED_TOKEN_PATTERN)
+    + ">|"
+    + _unnamed(RESTORED_TOKEN_PATTERN)
+)
 
 
 def base_token(match: re.Match[str]) -> str:

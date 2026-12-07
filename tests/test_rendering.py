@@ -120,6 +120,22 @@ def test_a_title_draws_its_tokens_as_bars_and_escapes_the_rest():
     assert rendering.redacted_plain("Dla <OSOBA_1>") == "Dla \u25ae"
 
 
+def test_a_title_draws_a_token_holding_a_masked_name_as_one_bar():
+    """polanon masks a name typed after a token's colon as <OSOBA_1:<OSOBA_2>>."""
+    bar = '<span class="redacted" aria-hidden="true"></span>'
+
+    html = str(rendering.redacted("Dla <OSOBA_1:<OSOBA_2>> i <OSOBA_3:<OSOBA_4:celownik>>"))
+
+    assert html == f"Dla {bar} i {bar}"
+    assert rendering.redacted_plain("<OSOBA_1:<OSOBA_2>>, pilne") == "\u25ae, pilne"
+
+
+def test_a_preview_still_shows_the_frame_of_a_token_holding_a_masked_name():
+    """The preview shows what the provider receives, so the frame around a token stays text."""
+    html = str(rendering.highlight_tokens("Dla <OSOBA_1:<OSOBA_2>>"))
+    assert html == 'Dla &lt;OSOBA_1:<span class="token">&lt;OSOBA_2&gt;</span>&gt;'
+
+
 def test_every_entity_type_lands_in_exactly_one_group():
     from polanon.policy import ENTITY_TYPES
 
