@@ -2,7 +2,7 @@
 
 Status: steps 1-12 are done and tested. The masking engine that steps 3-5 and 12 built lived here as
 `piianon/` and is now a library of its own, [polanon](https://github.com/boromat/polanon), which the
-hub installs from PyPI, now at 0.4.3 or later. Version 0.1.0 was released on 2026-11-03: the
+hub installs from PyPI, now at 0.4.6 or later. Version 0.1.0 was released on 2026-11-03: the
 repository is public and the image is on GitHub Container Registry. Version 0.2.0, dated
 2026-11-13, adds the search in long attachments, `start.bat` to run the hub on Windows and a leak
 evaluation that measures what reaches the provider, requires polanon 0.3.3, which fixed every leak
@@ -239,6 +239,14 @@ moved to polanon and has grown since; the current numbers are in its
         gaps*); 0.4.3 reads both, so the hub needs nothing of its own around the call.
       - `polgate/knowledge/index.py` calls `index_chunks` once.
       - `polgate/llm/router.py` sweeps the answer as restored; `_for_sweep` is gone.
+
+### After 0.4.3
+- [x] polanon 0.4.6 as the lower bound: a name right after an escape written out (`\r\n`, `\t`,
+      `\u015b`) is masked, which 0.4.3 sent whole from a pasted log or JSON; the guards find a
+      name typed after a token's colon, `<OSOBA_4:Kubiak>` masked as `<OSOBA_4:<OSOBA_5>>`; one
+      or two letters left where two known values cross are no value, so the last check no longer
+      refuses for them. The hub does not use `plain_input`, so the colon fix reaches its chat.
+      The arbiter of 0.4.5 is not switched on. The leak evaluation still finds 0 of 125.
 
 ### Search in long attachments (in 0.2.0)
 - [x] Search in long attachments, stage A: the files of one conversation. A file over the
