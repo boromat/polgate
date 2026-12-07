@@ -16,8 +16,10 @@ dated 2026-11-18, requires polanon 0.4.0 and reads its tokens with a case in tit
 masked count (see *0.4.1*). Version 0.4.2, dated 2026-11-19, reads them in the search in
 attachments too and requires polanon 0.4.1 (see *0.4.2*). Version 0.4.3, dated 2026-11-22,
 requires polanon 0.4.3 and leaves to it the last check before sending, a document's masking for
-the knowledge base in one call and the sweep of a declined answer (see *0.4.3*). What is left is
-under *Known detection gaps* and under *After MVP*.
+the knowledge base in one call and the sweep of a declined answer (see *0.4.3*). Version 0.5.0,
+dated 2026-12-07, requires polanon 0.4.6, builds the masking guards once per process, offers
+polanon's arbiter as `ARBITER`, off by default, and runs the image on Python 3.14 (see *0.5.0*).
+What is left is under *Known detection gaps* and under *After MVP*.
 
 Read `CLAUDE.md` (rules) and `docs/ARCHITECTURE.md` (data flow) first. Run `/env-check` at the start
 of a session and `/quality-gate` before every commit, and `/pii-safety-review` as well for anything
@@ -240,7 +242,7 @@ moved to polanon and has grown since; the current numbers are in its
       - `polgate/knowledge/index.py` calls `index_chunks` once.
       - `polgate/llm/router.py` sweeps the answer as restored; `_for_sweep` is gone.
 
-### After 0.4.3
+### 0.5.0 (2026-12-07)
 - [x] polanon 0.4.6 as the lower bound: a name right after an escape written out (`\r\n`, `\t`,
       `\u015b`) is masked, which 0.4.3 sent whole from a pasted log or JSON; the guards find a
       name typed after a token's colon, `<OSOBA_4:Kubiak>` masked as `<OSOBA_4:<OSOBA_5>>`; one
