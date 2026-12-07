@@ -247,6 +247,11 @@ moved to polanon and has grown since; the current numbers are in its
       or two letters left where two known values cross are no value, so the last check no longer
       refuses for them. The hub does not use `plain_input`, so the colon fix reaches its chat.
       The arbiter of 0.4.5 is a setting of its own, below. The leak evaluation still finds 0 of 125.
+- [x] The leak evaluation has three conversations more (`evals/conversations.json`): a ticket and
+      a CRM export pasted with their escapes written out, a template with a surname typed after a
+      token's colon, logins written as first.last. 0 of 131 values leak on 0.4.6, 65 of 65 answers
+      come back exactly; the hub at 0.4.3 on polanon 0.4.3 sends 3 of the new values, so the
+      evaluation now guards the floor too.
 - [x] A title draws `<OSOBA_1:<OSOBA_2>>`, a name typed after a token's colon and masked, as one
       bar: `polgate.tokens.DRAWN_TOKEN_RE` is what the title code in `polgate/llm/router.py` and
       `redacted`/`redacted_plain` in `polgate/rendering.py` read. It is for drawing only; the

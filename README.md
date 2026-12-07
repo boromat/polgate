@@ -94,13 +94,14 @@ regression check, not a research benchmark, and they were written by polanon's a
 its rules on them. The [benchmark notes](https://github.com/boromat/polanon/blob/main/benchmarks/README.md)
 give the numbers per entity type and say what is missed and why.
 
-The hub measures what reaches the provider in its own [leak evaluation](evals/README.md): 27
-made-up conversations, 60 turns and four attached files, played through the running hub against a
+The hub measures what reaches the provider in its own [leak evaluation](evals/README.md): 30
+made-up conversations, 65 turns and four attached files, played through the running hub against a
 stand-in provider that records every request. Its first run, on polanon 0.2.2, found 4 of the 125
 values that must stay inside reaching the provider and 2 of 76 ordinary phrases masked when they
 should not have been. polanon 0.3.3 fixed all six, and with it nothing on the lists reaches the
-provider, nothing is masked by mistake, no turn is refused and all 60 answers come back exactly as
-typed. The hub's author wrote those conversations as well, so this is a regression check rather
+provider, nothing is masked by mistake, no turn is refused and every answer comes back exactly as
+typed. Three conversations added for 0.5.0 hold what polanon 0.4.4 to 0.4.6 fixed, escapes written
+out and a surname typed after a token's colon: the hub at 0.4.3 sends 3 of their values, 0.5.0 none. The hub's author wrote those conversations as well, so this is a regression check rather
 than a leak rate to expect; the evaluation's notes say what each miss was. With the search in
 attachments on, the passages and questions sent for embedding are checked as well, with the same
 result. A second evaluation measures the search itself: of 16 questions whose answer lies past the

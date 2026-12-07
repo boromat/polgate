@@ -99,13 +99,15 @@ a nie benchmark badawczy; napisał je autor polanon, który dostrajał na nich r
 [Notatki do benchmarku](https://github.com/boromat/polanon/blob/main/benchmarks/README.md) podają
 wyniki dla każdego typu danych i opisują, co zostaje pominięte i dlaczego.
 
-To, co dociera do dostawcy, hub mierzy we własnej [ewaluacji wycieków](evals/README.md): 27
-zmyślonych rozmów, 60 tur i cztery załączone pliki, przepuszczonych przez działający hub do atrapy
+To, co dociera do dostawcy, hub mierzy we własnej [ewaluacji wycieków](evals/README.md): 30
+zmyślonych rozmów, 65 tur i cztery załączone pliki, przepuszczonych przez działający hub do atrapy
 dostawcy, która zapisuje każde żądanie. Pierwszy przebieg, na polanon 0.2.2, wykazał, że do
 dostawcy dociera 4 ze 125 wartości, które miały zostać w firmie, a 2 z 76 zwykłych zwrotów są
 niepotrzebnie maskowane. polanon 0.3.3 poprawiło wszystkie sześć i z nim do dostawcy nie dociera
 żadna wartość z list, nic nie jest maskowane przez pomyłkę, żadna tura nie jest odrzucana, a każda
-z 60 odpowiedzi wraca dokładnie w tej postaci, w jakiej wpisano wiadomość. Te rozmowy też napisał
+odpowiedź wraca dokładnie w tej postaci, w jakiej wpisano wiadomość. Trzy rozmowy dodane w 0.5.0
+sprawdzają to, co poprawiło polanon od 0.4.4 do 0.4.6, czyli wypisane znaki ucieczki i nazwisko
+wpisane po dwukropku tokenu: hub 0.4.3 wysyła 3 z ich wartości, a 0.5.0 żadnej. Te rozmowy też napisał
 autor huba, więc to test regresji, a nie odsetek wycieków, jakiego można się spodziewać w firmie;
 notatki do ewaluacji (po angielsku) opisują każde pominięcie. Z włączonym wyszukiwaniem
 w załącznikach sprawdzane są też fragmenty i pytania wysyłane do embeddingu, z tym samym wynikiem.
