@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+The hub requires polanon 0.4.6, offers its arbiter as `ARBITER`, off by default, and keeps the
+masking guards for the life of the process, so a message no longer loads the language model
+again. The image runs Python 3.14, and a title draws a token holding a masked name as one bar.
+
 ### Added
 
 - **polanon's arbiter, off by default.** `ARBITER=true` reads the Polish lines with FastPDN,

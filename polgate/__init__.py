@@ -6,6 +6,7 @@ docs/ARCHITECTURE.md and docs/HANDOFF.md):
     db, models     SQLite via SQLModel
     auth           passwords, cookie sessions, role dependencies
     judge_factory  builds polanon's stage-2 judge from settings
+    masking        polanon's guards, built once per process; the arbiter when asked for
     vault          encrypted token -> original value store
     llm            OpenAI-compatible client, routing, streaming restore, output sweep
     files          text extraction from uploads
@@ -13,4 +14,4 @@ docs/ARCHITECTURE.md and docs/HANDOFF.md):
     web            HTML routers (Jinja2 + HTMX)
 """
 
-__version__ = "0.4.3"
+__version__ = "0.5.0"
