@@ -335,7 +335,8 @@ the extra, export once to `~/.cache/polanon/fastpdn` and set `ARBITER=true` in `
 .venv/bin/python -m polanon.fastpdn
 ```
 
-The admin panel's dashboard says when the arbiter masks. With `ARBITER=true` and a piece missing,
+The admin panel's dashboard says when the arbiter masks, and the audit row of each message it
+masked says `arbiter`. With `ARBITER=true` and a piece missing,
 or with a `SPACY_MODEL` other than `pl_core_news_md`, which the arbiter was fitted with, the hub
 masks with the spaCy model alone, as without the arbiter, and the dashboard and `run.sh` say why.
 

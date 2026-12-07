@@ -92,6 +92,11 @@ def arbiter_problem(settings: Settings) -> ArbiterProblem | None:
     return None
 
 
+def arbiter_masks(settings: Settings) -> bool:
+    """Return whether the arbiter masks: asked for, and nothing stands in its way."""
+    return settings.arbiter and arbiter_problem(settings) is None
+
+
 def guards(denylist: list[str], settings: Settings) -> list[Guard]:
     """Return the guards for a policy's denylist: built on the first call, shared afterwards.
 

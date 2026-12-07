@@ -271,7 +271,8 @@ moved to polanon and has grown since; the current numbers are in its
       `masking.arbiter_problem` says why one asked for cannot run (`model`: `SPACY_MODEL` is not
       `pl_core_news_md`; `missing`: `polanon[arbiter]` or the export), and the hub then masks with
       the spaCy guard alone: the dashboard warns, `run.sh` and `start.bat` print a note, the log
-      says so once. The image installs `.[ocr,arbiter]`, about 90 MB, and sets
+      says so once. `masking.arbiter_masks` is the one rule for "it masks": the dashboard's
+      summary and the ` arbiter` flag in each `message_sent` audit row both read it. The image installs `.[ocr,arbiter]`, about 90 MB, and sets
       `FASTPDN_DIR=/models/fastpdn` for a read-only mount; the export is not in the image (about
       500 MB, CC-BY-4.0, made with torch). On the leak evaluation it changes no number and takes
       about 1.3 times as long; its gain is on prose the spaCy model misses (polanon's numbers).

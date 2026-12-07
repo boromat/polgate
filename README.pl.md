@@ -358,7 +358,8 @@ dodatek, wyeksportuj model raz do `~/.cache/polanon/fastpdn` i ustaw `ARBITER=tr
 .venv/bin/python -m polanon.fastpdn
 ```
 
-Pulpit panelu administracyjnego mówi, kiedy arbiter maskuje. Gdy `ARBITER=true`, a czegoś brakuje,
+Pulpit panelu administracyjnego mówi, kiedy arbiter maskuje, a wpis audytu każdej
+zamaskowanej nim wiadomości ma oznaczenie `arbiter`. Gdy `ARBITER=true`, a czegoś brakuje,
 albo `SPACY_MODEL` wskazuje inny model niż `pl_core_news_md`, z którym arbiter był dopasowany, hub
 maskuje samym modelem spaCy, jak bez arbitra, a pulpit i `run.sh` mówią dlaczego.
 

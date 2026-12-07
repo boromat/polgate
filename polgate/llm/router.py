@@ -19,7 +19,7 @@ from polanon.judge.base import JudgeError
 from polanon.policy import entity_type_for_token
 from sqlmodel import Session, col, select
 
-from polgate import audit
+from polgate import audit, masking
 from polgate.config import Settings
 from polgate.files.extract import TRUNCATION_MARKER
 from polgate.knowledge.search import KnowledgeFound, KnowledgeQuery, KnowledgeSearch
@@ -573,8 +573,12 @@ def _sent_detail(
     learned: KnowledgeFound,
     expired: list[int],
 ) -> str:
-    """Describe a sent message for its audit row: the judge, the searches and expired tokens."""
-    detail = _judge_detail(policy, settings, failed=judge_failed) + _search_detail(found)
+    """Describe a sent message for its audit row: judge, arbiter, searches and expired tokens."""
+    detail = (
+        _judge_detail(policy, settings, failed=judge_failed)
+        + _masking_detail(settings)
+        + _search_detail(found)
+    )
     if learned.passages or learned.stale:
         detail += f" knowledge_passages={learned.passages} knowledge_stale={learned.stale}"
     return detail + (f" expired_tokens={sum(expired)}" if sum(expired) else "")
@@ -584,6 +588,11 @@ def _judge_detail(policy: Policy, settings: Settings, *, failed: bool) -> str:
     """Describe stage 2 for the audit row: which backend ran, and whether it failed."""
     backend = settings.judge_backend if policy.judge_enabled else "off"
     return f"judge={backend}" + (" judge_failed" if failed else "")
+
+
+def _masking_detail(settings: Settings) -> str:
+    """Name polanon's arbiter in the audit row when it masked, so the trail shows from when."""
+    return " arbiter" if masking.arbiter_masks(settings) else ""
 
 
 def _search_detail(found: SearchResult) -> str:
