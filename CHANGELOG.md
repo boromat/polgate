@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A conversation title draws a token holding a masked name as one bar.** polanon masks a name
+  typed after a token's colon, `<OSOBA_1:Kubiak>`, as `<OSOBA_1:<OSOBA_2>>`, and 0.4.6 finds such
+  a name more often. The title code read only the inner token: a title that opened with one lost
+  its `<` and showed `OSOBA_1:` and `>` around a bar, the label counted as a word when the title's
+  sentence was chosen, and the whole as twelve characters against the 60. The preview of what the
+  provider receives still shows the frame around the inner token, since that is what is sent.
+
 ### Changed
 
 - polanon 0.4.6 or later is required (from 0.4.3). It masks a name right after an escape written

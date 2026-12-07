@@ -16,7 +16,7 @@ from typing import Literal
 import httpx
 from polanon import Anonymizer, StreamRestorer, mask_known_values
 from polanon.judge.base import JudgeError
-from polanon.policy import CASED_TOKEN_PATTERN, entity_type_for_token
+from polanon.policy import entity_type_for_token
 from sqlmodel import Session, col, select
 
 from polgate import audit
@@ -36,14 +36,15 @@ from polgate.models import (
     utcnow,
 )
 from polgate.retrieval.search import AttachmentSearch, SearchResult, SearchUnavailableError
+from polgate.tokens import DRAWN_TOKEN_RE
 from polgate.vault import fingerprints
 from polgate.vault import store as vault
 
 logger = logging.getLogger(__name__)
 
-#: A token in masked text, with or without the case polanon writes after a colon: a person named
-#: again in another case is masked as ``<OSOBA_1:dopełniacz>``, and a title keeps it whole.
-_TOKEN_RE = re.compile(CASED_TOKEN_PATTERN)
+#: A token in masked text as a title keeps it whole: with the case polanon writes after a colon,
+#: ``<OSOBA_1:dopełniacz>``, or with a name typed after the colon masked, ``<OSOBA_1:<OSOBA_2>>``.
+_TOKEN_RE = DRAWN_TOKEN_RE
 
 #: ``status`` tells the page what the hub is doing before the answer starts: ``indexing`` while a
 #: long attachment is indexed for the first time, ``capped`` when one was longer than it indexes.

@@ -23,7 +23,7 @@ from markupsafe import Markup, escape
 from polgate.config import get_settings
 from polgate.i18n import translator
 from polgate.models import FileAsset
-from polgate.tokens import WRITTEN_TOKEN_RE
+from polgate.tokens import DRAWN_TOKEN_RE, WRITTEN_TOKEN_RE
 from polgate.vault import store as vault
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -129,7 +129,7 @@ def redacted(text: str) -> Markup:
     """
     parts: list[str] = []
     cursor = 0
-    for match in WRITTEN_TOKEN_RE.finditer(text):
+    for match in DRAWN_TOKEN_RE.finditer(text):
         parts.append(str(escape(text[cursor : match.start()])))
         parts.append('<span class="redacted" aria-hidden="true"></span>')
         cursor = match.end()
@@ -140,7 +140,7 @@ def redacted(text: str) -> Markup:
 
 def redacted_plain(text: str) -> str:
     """Write the tokens of a stored title as a mark, for the browser's tab."""
-    return WRITTEN_TOKEN_RE.sub(REDACTION_MARK, text)
+    return DRAWN_TOKEN_RE.sub(REDACTION_MARK, text)
 
 
 templates.env.filters["redacted"] = redacted

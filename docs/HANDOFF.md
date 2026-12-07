@@ -247,6 +247,10 @@ moved to polanon and has grown since; the current numbers are in its
       or two letters left where two known values cross are no value, so the last check no longer
       refuses for them. The hub does not use `plain_input`, so the colon fix reaches its chat.
       The arbiter of 0.4.5 is not switched on. The leak evaluation still finds 0 of 125.
+- [x] A title draws `<OSOBA_1:<OSOBA_2>>`, a name typed after a token's colon and masked, as one
+      bar: `polgate.tokens.DRAWN_TOKEN_RE` is what the title code in `polgate/llm/router.py` and
+      `redacted`/`redacted_plain` in `polgate/rendering.py` read. It is for drawing only; the
+      check, the fingerprints and the preview keep `WRITTEN_TOKEN_RE`, polanon's restore pattern.
 
 ### Search in long attachments (in 0.2.0)
 - [x] Search in long attachments, stage A: the files of one conversation. A file over the

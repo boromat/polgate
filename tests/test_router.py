@@ -305,6 +305,57 @@ class TestConversationTitles:
         title = _title_from("Podziękuj <OSOBA_1:celownik> za szybką odpowiedź", limit=30)
         assert title == "Podziękuj <OSOBA_1:celownik> za szybką…"
 
+    def test_a_token_holding_a_masked_name_opens_a_title_whole_and_is_drawn_as_a_bar(self):
+        """polanon masks a surname typed after a token's colon, <OSOBA_1:Kubiak>, as
+        <OSOBA_1:<OSOBA_2>>. A title that opened with it lost its "<" and showed "OSOBA_1:" and
+        ">" beside the bar."""
+        from polgate.llm.router import _title_from
+        from polgate.rendering import redacted, redacted_plain
+
+        title = _title_from("<OSOBA_1:<OSOBA_2>> prosi o zwrot zaliczki.")
+
+        assert title == "<OSOBA_1:<OSOBA_2>> prosi o zwrot zaliczki"
+        assert str(redacted(title)) == (
+            '<span class="redacted" aria-hidden="true"></span> prosi o zwrot zaliczki'
+        )
+        assert redacted_plain(title) == "▮ prosi o zwrot zaliczki"
+
+    def test_the_label_of_a_token_holding_a_masked_name_is_not_a_word_of_the_title(self):
+        from polgate.llm.router import _title_from
+
+        masked = "Napisz <OSOBA_1:<OSOBA_2>> i <OSOBA_3:<OSOBA_4:celownik>>. Termin mija jutro."
+        assert _title_from(masked) == "Termin mija jutro"
+
+    def test_a_token_holding_a_masked_name_counts_as_one_bar_against_the_limit(self):
+        from polgate.llm.router import _title_from
+
+        title = _title_from("Odpisz <OSOBA_1:<OSOBA_2>> w sprawie umowy najmu lokalu", limit=30)
+        assert title == "Odpisz <OSOBA_1:<OSOBA_2>> w sprawie umowy…"
+
+    async def test_a_surname_typed_after_a_tokens_colon_titles_the_conversation_as_a_bar(
+        self, turn_setup
+    ):
+        """The title of a conversation opened with "<OSOBA_1:Kowalski>" read "OSOBA_1:▮>"."""
+        from polgate.rendering import redacted_plain
+
+        session, conversation, user, _, policy = turn_setup
+        vault.save_mapping(session, conversation.id, {"<OSOBA_1>": "Jan Kowalski"}, {}, 30)
+        anonymizer = Anonymizer([PersonNameGuard()], enabled=set(ENTITY_TYPES))
+
+        await _collect(
+            session,
+            conversation,
+            user,
+            anonymizer,
+            policy,
+            ["ok"],
+            [],
+            text="<OSOBA_1:Kowalski> prosi o zwrot zaliczki.",
+        )
+
+        assert "Kowalski" not in conversation.title
+        assert redacted_plain(conversation.title) == "▮ prosi o zwrot zaliczki"
+
     async def test_the_stored_title_never_contains_personal_data(self, turn_setup):
         session, conversation, user, anonymizer, policy = turn_setup
         await _collect(session, conversation, user, anonymizer, policy, ["x"], [])
