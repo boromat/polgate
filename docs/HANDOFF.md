@@ -254,6 +254,14 @@ moved to polanon and has grown since; the current numbers are in its
 - [x] The image runs Python 3.14, and CI tests 3.12, 3.14 and 3.15. Dependabot's move to 3.15 was
       declined: every dependency of the hub has wheels for 3.15 on amd64 and arm64, but
       onnxruntime 1.32, which the arbiter needs, stops at 3.14. Move the image on once it has them.
+- [x] The guards are built once per process (`polgate/masking.py`), for the policy's denylist and
+      `SPACY_MODEL`, and again when either changes (`lru_cache(maxsize=1)`). `build_anonymizer`
+      built them for every request, and polanon keeps the loaded spaCy model inside its guard, so
+      every masking loaded it again, about 0.6 s. Each shared guard is wrapped in `OneAtATime`,
+      which runs `detect` and any other method polanon calls, such as the NER guard's `_review`,
+      under one `RLock`: the model is not shared safely between threads, and polanon masks in a
+      thread, so the hub masks one text at a time, as polanon's gateway does with one worker.
+      A deployment with several uvicorn workers gets a set of guards per process.
 
 ### Search in long attachments (in 0.2.0)
 - [x] Search in long attachments, stage A: the files of one conversation. A file over the

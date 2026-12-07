@@ -9,12 +9,12 @@ from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse, Response
-from polanon import Allowlist, Anonymizer, DenylistGuard, JudgeError, default_guards
+from polanon import Allowlist, Anonymizer, DenylistGuard, JudgeError
 from polanon.policy import enabled_entities
 from sqlmodel import Session, col, desc, select
 from sse_starlette.sse import EventSourceResponse
 
-from polgate import audit, retention
+from polgate import audit, masking, retention
 from polgate.auth.deps import current_user
 from polgate.config import get_settings
 from polgate.db import get_session
@@ -54,13 +54,8 @@ def build_anonymizer(session: Session) -> Anonymizer:
     """Assemble the anonymizer from the current admin policy and application settings."""
     settings = get_settings()
     policy = get_policy(session)
-    guards = default_guards(
-        denylist=policy.denylist.splitlines(),
-        with_ner=True,
-        spacy_model=settings.spacy_model,
-    )
     return Anonymizer(
-        guards,
+        masking.guards(policy.denylist.splitlines(), settings),
         judge=build_judge(settings, policy),
         enabled=enabled_entities(policy.enabled_entities),
         judge_fallback=policy.judge_fallback,

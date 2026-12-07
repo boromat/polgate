@@ -8,6 +8,13 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- **A message no longer loads the language model again.** The guards were built for every
+  request, and polanon keeps the spaCy model it loaded inside its guard, so every message, upload
+  and search of the knowledge base loaded `pl_core_news_md` again, about 0.6 s each, and the
+  memory of texts polanon 0.4.5 keeps for a history sent again never held anything. The guards are
+  now built once per process for the policy's denylist, again when it changes, and read one text
+  at a time under a lock, since the model is not shared safely between threads. The leak
+  evaluation runs in 7 s instead of 44, with the same results.
 - **A conversation title draws a token holding a masked name as one bar.** polanon masks a name
   typed after a token's colon, `<OSOBA_1:Kubiak>`, as `<OSOBA_1:<OSOBA_2>>`, and 0.4.6 finds such
   a name more often. The title code read only the inner token: a title that opened with one lost
