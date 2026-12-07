@@ -388,19 +388,12 @@ checked again against polanon 0.3.9. 0.3.3 fixed the PESEL with a typo after its
 without "ul." or a postcode, the password after "Hasło administratora:", the feminine surname in
 another case and the over-masking of "ZUS" and "Płatnik"; 0.3.6 fixed "ani nowak", a first name
 that is also a word typed in lowercase before a common surname.
-- The login part of an e-mail address, `first.last`: "jan.nowak" comes out as "<OSOBA_1>.nowak"
-  without the language model, and "anna.kowalczyk" as "<OSOBA_1>.kowalczyk" with it too, whether
-  or not "anna.kowalczyk@example.com" was masked earlier in the text. The surname leaves next to
-  the token, and the hub's last check cannot see it, since only "anna" and the whole address are
-  in the mapping. Four mechanisms each miss for a reason of their own: `PersonNameGuard` finds the
-  lowercase first name but ends it at the dot, where it joins a surname across a space, a comma,
-  a semicolon, a pipe or a line break; a masked e-mail address gives its local part to no known
-  value, as a full name gives its surname; the login rule of 0.3.6 ("tmalinowski",
-  "t.malinowski") needs the surname in the mapping already from a full name, and six letters at
-  least, so "nowak" never qualifies; and spaCy takes "jan.nowak" whole in one sentence and not
-  "anna.kowalczyk" after "Login". A fix in polanon would join a known first name, a `.`, `_` or `-`
-  and a word that reads as a surname into one person, make the local part of a masked address of
-  that shape a known value, and accept five letters in the login rule when a separator is there.
+- [x] The login part of an e-mail address, `first.last`. Up to polanon 0.3.9 "jan.nowak" came out
+      as "<OSOBA_1>.nowak" without the language model, and "anna.kowalczyk" as "<OSOBA_1>.kowalczyk"
+      with it too, the surname next to the token where the last check could not see it. Checked again
+      on 2026-12-07: polanon 0.4.3 and 0.4.6 mask "jan.nowak", "anna.kowalczyk" after its address and
+      "tomasz.wrobel" whole, as one person, with the spaCy model and without; the leak evaluation's
+      `account-logins` conversation keeps it that way.
 - [x] `index_chunks` masked the other forms of a surname written alone, "Wróbla" and "Wróblowi"
   after "Jan Wróbel", only on a later call, so the hub called it twice. polanon 0.4.2 does it in
   one call, and the hub calls it once.
