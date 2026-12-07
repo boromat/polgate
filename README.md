@@ -291,10 +291,52 @@ records both.
 | `EMBEDDING_BATCH_SIZE`, `RETRIEVAL_CHUNK_CHARS`, `RETRIEVAL_MAX_CHUNKS_PER_FILE` | passages per embeddings request, passage length, and passages indexed per file or knowledge base document |
 | `KNOWLEDGE_BUDGET_CHARS` | characters of knowledge base passages sent per turn, from every published document together |
 | `SPACY_MODEL`, `DEFAULT_LANGUAGE` | NER model and the UI language a new visitor gets |
+| `ARBITER`, `FASTPDN_DIR` | polanon's arbiter, off by default, and where FastPDN was exported for it, see [below](#more-names-the-arbiter) |
 
 Retention, approval mode, the entity types to mask, the names to always or never mask, whether
 long attachments and the knowledge base are searched and how many passages each may send are set in
 the admin panel rather than in `.env`, because they are policy rather than deployment.
+
+### More names: the arbiter
+
+The spaCy model misses names it has not seen written that way: a foreign surname after a first
+name, a district after a town. polanon's arbiter reads the Polish lines with
+[FastPDN](https://huggingface.co/clarin-pl/FastPDN) too, CLARIN-PL's transformer for Polish
+names, and lets a regression decide between the two models. On OpenPII's test part it masks
+4,031 of 5,255 values whole instead of 3,764, and people 92% of the time instead of 79%, with
+fewer words masked that name nobody, and it never masks fewer people or places than the spaCy
+model alone; [polanon's README](https://github.com/boromat/polanon#more-names-the-arbiter) gives
+the numbers. On the hub's own leak evaluation, which the spaCy model already passes, it changes
+nothing and takes about 1.3 times as long.
+
+It is off by default. It holds about 1 GB more memory and needs FastPDN exported once, about
+500 MB. polanon does not ship the model, which is CLARIN-PL's and licensed CC-BY-4.0; the export
+writes that notice beside it. The export needs torch, transformers and onnx for that one run.
+
+In Docker the image has everything but the export. Make it once into a directory, then mount it:
+
+```bash
+mkdir -p fastpdn
+docker run --rm --user root -v "$PWD/fastpdn:/out" ghcr.io/boromat/polgate:0.5 sh -c \
+    'pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install transformers onnx && python -m polanon.fastpdn --dir /out'
+docker run -d --name polgate -p 127.0.0.1:8000:8000 -v polgate-data:/data \
+    -v "$PWD/fastpdn:/models/fastpdn:ro" -e ARBITER=true -e LLM_API_KEY ghcr.io/boromat/polgate:0.5
+```
+
+From a source checkout, on Python 3.12 to 3.14 (onnxruntime has no wheels for 3.15 yet), install
+the extra, export once to `~/.cache/polanon/fastpdn` and set `ARBITER=true` in `.env`, with
+`FASTPDN_DIR` if the export is elsewhere; torch, transformers and onnx can go afterwards:
+
+```bash
+.venv/bin/pip install -e ".[arbiter]"
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install transformers onnx
+.venv/bin/python -m polanon.fastpdn
+```
+
+The admin panel's dashboard says when the arbiter masks. With `ARBITER=true` and a piece missing,
+or with a `SPACY_MODEL` other than `pl_core_news_md`, which the arbiter was fitted with, the hub
+masks with the spaCy model alone, as without the arbiter, and the dashboard and `run.sh` say why.
 
 ## What this is not
 

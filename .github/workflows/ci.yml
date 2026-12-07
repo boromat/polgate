@@ -130,6 +130,13 @@ jobs:
           curl -fsS http://127.0.0.1:8000/login | grep -q "<form"
           docker exec hub test -s /data/initial-admin-password
 
+      # The arbiter's packages are in the image, so ARBITER=true needs only FastPDN's export
+      # mounted at FASTPDN_DIR; without the export the hub masks with spaCy alone and says why.
+      - name: The arbiter's packages are in the image
+        run: |
+          docker exec hub python -c "import onnxruntime, tokenizers"
+          docker exec -e ARBITER=true hub python -c "from polgate.config import get_settings; from polgate.masking import arbiter_problem; assert arbiter_problem(get_settings()) == 'missing'"
+
       # The README's command: the administrator's password from ADMIN_PASSWORD, the port on this
       # machine only. Signing in with it has to work, and the password must not reach the log.
       - name: Start as the README says, and sign in

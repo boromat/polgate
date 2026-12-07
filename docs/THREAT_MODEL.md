@@ -102,7 +102,9 @@ used on its own; this one covers the hub, the library's detection limits include
   ("napisz do kowalskiego"), a rare or foreign first name, every place name — depends on the spaCy
   model, which leans on capital letters and misses what people type in lowercase. A miss is a
   detection gap, not a bypass, but the data still reaches the provider. The stage-2 judge exists to
-  narrow this gap, not to close it.
+  narrow this gap, not to close it, and so does polanon's arbiter (`ARBITER=true`), which reads
+  Polish lines with FastPDN too and finds many of the names the spaCy model misses; it is off by
+  default and needs about 1 GB more memory.
 - **A one-word name masked once and written later in lowercase.** Once a value has a token, every
   later occurrence is masked however it is spelled: in capitals, across a line break, with a no-break
   space or an invisible character in it. A capitalised one-word name in all lowercase is the

@@ -6,6 +6,21 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **polanon's arbiter, off by default.** `ARBITER=true` reads the Polish lines with FastPDN,
+  CLARIN-PL's transformer for Polish names, beside the spaCy model, and lets polanon's arbiter
+  decide between them. On OpenPII's test part it masks 4,031 of 5,255 values whole instead of
+  3,764 and people 92% of the time instead of 79%, with fewer words masked that name nobody, and
+  it never masks fewer people or places than the spaCy model alone. It holds about 1 GB more
+  memory and needs FastPDN exported once, about 500 MB, which polanon does not ship;
+  `FASTPDN_DIR` says where it is, `/models/fastpdn` in the image. The image carries the packages
+  it needs, `pip install -e ".[arbiter]"` installs them from source, and the README says how to
+  make the export. Asked for and unable to run, because a piece is missing or `SPACY_MODEL` is not
+  `pl_core_news_md`, the hub masks with the spaCy model alone, and the admin dashboard, `run.sh`
+  and `start.bat` say why. The leak evaluation gives the same numbers with it, in about 1.3 times
+  the time.
+
 ### Fixed
 
 - **A message no longer loads the language model again.** The guards were built for every
@@ -28,8 +43,8 @@ All notable changes to this project are recorded here. The format follows
   out, as a log or a tool's JSON pasted into a message has them: "Katarzyna Testowska" after
   `\r\n` went out whole, and with the spaCy model the first name went out. Its guards also find a
   name typed after a token's colon that the conversation had not named before, and a letter or
-  two left where two known values cross no longer makes the last check refuse a message. Its
-  arbiter, off by default, stays off. The leak evaluation still finds 0 of 125.
+  two left where two known values cross no longer makes the last check refuse a message. The leak
+  evaluation still finds 0 of 125.
 - **The Docker image runs Python 3.14** (from 3.12). Every dependency has wheels for 3.15 as well,
   but onnxruntime, which polanon's arbiter needs, does not yet, so the image stops at 3.14.
 
