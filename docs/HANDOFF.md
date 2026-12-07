@@ -251,6 +251,9 @@ moved to polanon and has grown since; the current numbers are in its
       bar: `polgate.tokens.DRAWN_TOKEN_RE` is what the title code in `polgate/llm/router.py` and
       `redacted`/`redacted_plain` in `polgate/rendering.py` read. It is for drawing only; the
       check, the fingerprints and the preview keep `WRITTEN_TOKEN_RE`, polanon's restore pattern.
+- [x] The image runs Python 3.14, and CI tests 3.12, 3.14 and 3.15. Dependabot's move to 3.15 was
+      declined: every dependency of the hub has wheels for 3.15 on amd64 and arm64, but
+      onnxruntime 1.32, which the arbiter needs, stops at 3.14. Move the image on once it has them.
 
 ### Search in long attachments (in 0.2.0)
 - [x] Search in long attachments, stage A: the files of one conversation. A file over the

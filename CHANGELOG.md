@@ -23,6 +23,8 @@ All notable changes to this project are recorded here. The format follows
   name typed after a token's colon that the conversation had not named before, and a letter or
   two left where two known values cross no longer makes the last check refuse a message. Its
   arbiter, off by default, stays off. The leak evaluation still finds 0 of 125.
+- **The Docker image runs Python 3.14** (from 3.12). Every dependency has wheels for 3.15 as well,
+  but onnxruntime, which polanon's arbiter needs, does not yet, so the image stops at 3.14.
 
 ## [0.4.3] - 2026-11-22
 
