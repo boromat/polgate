@@ -30,6 +30,7 @@ employee browser ── HTMX/SSE ──> FastAPI hub
                     │                 phones, addresses, postcodes, legal forms, labelled names
                     │   DenylistGuard admin-listed company names
                     │   NerGuard      spaCy pl NER: PERSON / LOCATION / ORG
+                    │   built once per process (polgate/masking.py), one text at a time under a lock
                     │      → Allowlist drops names the policy never masks (Facebook, Canva …)
                     │      → merge_spans → stable tokens <OSOBA_1> … + mapping
                     ├──────────────────────────────┐
