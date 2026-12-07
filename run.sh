@@ -109,6 +109,11 @@ if [ "${JUDGE:-mock}" = "ollama" ] && ! command -v ollama >/dev/null 2>&1; then
   echo "Note: JUDGE_BACKEND=ollama but the ollama command is not installed."
   echo "      Stage 2 will fail and the fallback policy will apply."
 fi
+ARBITER_PROBLEM="$("$PYTHON" -c "from polgate.config import get_settings; from polgate.masking import arbiter_problem; print(arbiter_problem(get_settings()) or '')" 2>/dev/null || true)"
+if [ -n "$ARBITER_PROBLEM" ]; then
+  echo "Note: ARBITER=true but the arbiter cannot run ($ARBITER_PROBLEM); the hub masks with the"
+  echo "      spaCy model alone. README.md, under \"the arbiter\", says what it needs."
+fi
 
 ADMIN_USER="$(grep -E '^ADMIN_USERNAME=' .env | cut -d= -f2 || echo admin)"
 if grep -qE '^ADMIN_PASSWORD=.+' .env; then

@@ -1,6 +1,7 @@
-"""The masking guards: built once per process and read one text at a time."""
+"""The masking guards: built once per process, read one at a time, the arbiter when it can."""
 
 import copy
+import logging
 import threading
 import time
 
@@ -137,6 +138,71 @@ def test_a_shared_guard_can_be_copied_without_looking_for_itself_forever():
     assert copy.copy(guard).detect("tekst", set()) == []
 
 
+def test_the_arbiter_is_not_asked_for_by_default():
+    assert masking.arbiter_problem(_settings()) is None
+
+
+def test_the_arbiter_with_another_spacy_model_is_a_problem():
+    settings = _settings(arbiter=True, spacy_model="pl_core_news_lg")
+
+    assert masking.arbiter_problem(settings) == "model"
+
+
+def test_the_arbiter_without_its_packages_or_export_is_a_problem(monkeypatch):
+    monkeypatch.setattr(masking, "arbiter_available", lambda directory: False)
+
+    assert masking.arbiter_problem(_settings(arbiter=True)) == "missing"
+
+
+def test_the_arbiter_that_can_run_is_no_problem(monkeypatch):
+    asked: list[object] = []
+
+    def available(directory):
+        asked.append(directory)
+        return True
+
+    monkeypatch.setattr(masking, "arbiter_available", available)
+
+    assert masking.arbiter_problem(_settings(arbiter=True, fastpdn_dir="/models/fastpdn")) is None
+    assert asked == ["/models/fastpdn"]
+
+
+def test_the_arbiter_that_can_run_masks_with_the_export_given(monkeypatch):
+    built: list[dict] = []
+
+    def fake_guards(**kwargs):
+        built.append(kwargs)
+        return [_Recording()]
+
+    monkeypatch.setattr(masking, "arbiter_available", lambda directory: True)
+    monkeypatch.setattr(masking, "default_guards", fake_guards)
+
+    masking.guards([], _settings(arbiter=True, fastpdn_dir="/models/fastpdn"))
+
+    assert built[0]["arbiter"] is True
+    assert built[0]["fastpdn_dir"] == "/models/fastpdn"
+
+
+def test_an_arbiter_that_cannot_run_leaves_the_spacy_guard_and_says_why(monkeypatch, caplog):
+    built: list[dict] = []
+
+    def fake_guards(**kwargs):
+        built.append(kwargs)
+        return [_Recording()]
+
+    monkeypatch.setattr(masking, "arbiter_available", lambda directory: False)
+    monkeypatch.setattr(masking, "default_guards", fake_guards)
+
+    with caplog.at_level(logging.WARNING, logger="polgate.masking"):
+        masking.guards(["Projekt Kwiatek"], _settings(arbiter=True))
+
+    assert built[0]["arbiter"] is False
+    assert built[0]["with_ner"] is True
+    assert built[0]["fastpdn_dir"] is None
+    assert "cannot mask (missing)" in caplog.text
+    assert "Projekt Kwiatek" not in caplog.text
+
+
 def test_two_messages_mask_with_one_language_model(db_session):
     """Built per request, the guards loaded the spaCy model again for every message."""
     from polgate.web.chat import build_anonymizer
@@ -146,3 +212,34 @@ def test_two_messages_mask_with_one_language_model(db_session):
 
     assert first is second
     assert type(first.guard).__name__ == "NerGuard"
+
+
+def test_the_dashboard_says_why_the_arbiter_asked_for_does_not_mask(admin_client, monkeypatch):
+    from polgate.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "arbiter", True)
+    monkeypatch.setattr(masking, "arbiter_available", lambda directory: False)
+
+    page = admin_client.get("/admin").text
+
+    assert "brakuje pakietu polanon[arbiter]" in page
+    assert "Arbiter FastPDN: włączony" not in page
+
+
+def test_the_dashboard_says_when_the_arbiter_masks(admin_client, monkeypatch):
+    from polgate.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "arbiter", True)
+    monkeypatch.setattr(masking, "arbiter_available", lambda directory: True)
+
+    page = admin_client.get("/admin").text
+
+    assert "Arbiter FastPDN: włączony" in page
+    assert "brakuje pakietu" not in page
+
+
+def test_the_dashboard_says_nothing_of_an_arbiter_nobody_asked_for(admin_client):
+    page = admin_client.get("/admin").text
+
+    assert "Arbiter FastPDN" not in page
+    assert "ARBITER" not in page

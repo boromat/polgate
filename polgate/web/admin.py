@@ -12,7 +12,7 @@ from polanon.policy import ENTITY_TYPES
 from polanon.types import JudgeFallback
 from sqlmodel import Session, col, desc, func, select
 
-from polgate import audit
+from polgate import audit, masking
 from polgate.auth.bootstrap import uses_bootstrap_password
 from polgate.auth.deps import require_admin
 from polgate.auth.passwords import MIN_LENGTH, hash_password, password_problem
@@ -37,6 +37,11 @@ USER_ERRORS = {
 }
 #: Most passages the search may send per file and turn; they also have to fit the budget.
 TOP_K_MAX = 20
+#: Why the arbiter asked for does not mask, as the warning the dashboard shows.
+ARBITER_WARNINGS = {
+    "model": "admin.arbiter_model",
+    "missing": "admin.arbiter_missing",
+}
 
 
 @router.get("")
@@ -47,6 +52,8 @@ def dashboard(
 ) -> Response:
     """Show the admin landing page with headline numbers."""
     policy = get_policy(session)
+    settings = get_settings()
+    arbiter_problem = masking.arbiter_problem(settings)
     entity_counts: Counter[str] = Counter()
     stage2 = 0
     for event in session.exec(select(AuditEvent)).all():
@@ -63,6 +70,8 @@ def dashboard(
         policy=policy,
         default_password=uses_bootstrap_password(admin),
         masking_off=masking_is_off(policy),
+        arbiter_warning=ARBITER_WARNINGS.get(arbiter_problem or ""),
+        arbiter_on=settings.arbiter and arbiter_problem is None,
     )
 
 

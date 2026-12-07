@@ -311,11 +311,54 @@ odnotowuje obie zmiany.
 | `EMBEDDING_BATCH_SIZE`, `RETRIEVAL_CHUNK_CHARS`, `RETRIEVAL_MAX_CHUNKS_PER_FILE` | fragmentów na jedno zapytanie o embeddingi, długość fragmentu i liczba fragmentów indeksowanych z jednego pliku albo dokumentu bazy wiedzy |
 | `KNOWLEDGE_BUDGET_CHARS` | ile znaków fragmentów bazy wiedzy trafia do modelu w jednej turze, ze wszystkich opublikowanych dokumentów razem |
 | `SPACY_MODEL`, `DEFAULT_LANGUAGE` | model NER i język interfejsu, który widzi nowy odwiedzający |
+| `ARBITER`, `FASTPDN_DIR` | arbiter polanon, domyślnie wyłączony, i katalog, do którego wyeksportowano dla niego FastPDN, zob. [niżej](#więcej-nazwisk-arbiter) |
 
 Retencję, tryb zatwierdzania, maskowane typy danych, nazwy, które zawsze albo nigdy nie mają być
 maskowane, oraz to, czy długie załączniki i baza wiedzy są przeszukiwane i ile fragmentów może
 z nich trafić do modelu, ustawia się w panelu administracyjnym, a nie w `.env`, bo to kwestia
 polityki, a nie wdrożenia.
+
+### Więcej nazwisk: arbiter
+
+Model spaCy nie rozpoznaje nazw, których nie widział tak zapisanych: obcego nazwiska po imieniu,
+dzielnicy po nazwie miasta. Arbiter polanon czyta polskie wiersze także modelem
+[FastPDN](https://huggingface.co/clarin-pl/FastPDN), transformerem CLARIN-PL do polskich nazw
+własnych, a regresja rozstrzyga między oboma modelami. Na części testowej OpenPII maskuje w całości
+4031 z 5255 wartości zamiast 3764, a osoby w 92% przypadków zamiast 79%, przy mniejszej liczbie
+zamaskowanych słów, które nikogo nie nazywają, i nigdy nie maskuje mniej osób ani miejsc niż sam
+model spaCy; liczby podaje [README polanon](https://github.com/boromat/polanon#more-names-the-arbiter).
+Na własnej ewaluacji wycieków huba, którą model spaCy już przechodzi, niczego nie zmienia, a trwa
+około 1,3 raza dłużej.
+
+Domyślnie jest wyłączony. Zajmuje około 1 GB pamięci więcej i potrzebuje jednorazowego eksportu
+FastPDN, około 500 MB. polanon nie dostarcza modelu, który należy do CLARIN-PL i jest na licencji
+CC-BY-4.0; eksport zapisuje tę informację obok niego. Do eksportu potrzebne są torch, transformers
+i onnx, tylko na czas tego jednego uruchomienia.
+
+W Dockerze obraz ma wszystko poza eksportem. Zrób go raz do katalogu, a potem zamontuj:
+
+```bash
+mkdir -p fastpdn
+docker run --rm --user root -v "$PWD/fastpdn:/out" ghcr.io/boromat/polgate:0.5 sh -c \
+    'pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install transformers onnx && python -m polanon.fastpdn --dir /out'
+docker run -d --name polgate -p 127.0.0.1:8000:8000 -v polgate-data:/data \
+    -v "$PWD/fastpdn:/models/fastpdn:ro" -e ARBITER=true -e LLM_API_KEY ghcr.io/boromat/polgate:0.5
+```
+
+Ze źródeł, na Pythonie od 3.12 do 3.14 (onnxruntime nie ma jeszcze pakietów dla 3.15), zainstaluj
+dodatek, wyeksportuj model raz do `~/.cache/polanon/fastpdn` i ustaw `ARBITER=true` w `.env`, a
+`FASTPDN_DIR`, jeśli eksport leży gdzie indziej; torch, transformers i onnx można potem usunąć:
+
+```bash
+.venv/bin/pip install -e ".[arbiter]"
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install transformers onnx
+.venv/bin/python -m polanon.fastpdn
+```
+
+Pulpit panelu administracyjnego mówi, kiedy arbiter maskuje. Gdy `ARBITER=true`, a czegoś brakuje,
+albo `SPACY_MODEL` wskazuje inny model niż `pl_core_news_md`, z którym arbiter był dopasowany, hub
+maskuje samym modelem spaCy, jak bez arbitra, a pulpit i `run.sh` mówią dlaczego.
 
 ## Czym to nie jest
 

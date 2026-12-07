@@ -10,11 +10,12 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
 # in beside it.
 COPY pyproject.toml README.md LICENSE ./
 # Only the hub is copied: the masking engine, polanon, is one of its dependencies and comes from
-# PyPI with the install below.
+# PyPI with the install below. The arbiter's packages, about 90 MB, come too, so ARBITER=true needs
+# only FastPDN's export mounted; the export is not in the image (see the README).
 COPY polgate ./polgate
 
 RUN python -m venv /opt/venv \
- && /opt/venv/bin/pip install --no-cache-dir ".[ocr]" \
+ && /opt/venv/bin/pip install --no-cache-dir ".[ocr,arbiter]" \
  && /opt/venv/bin/python -m spacy download pl_core_news_md
 
 
@@ -33,6 +34,9 @@ ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1
 # when none are configured. The defaults would put the database beside the installed package,
 # which the service account cannot write to.
 ENV DATABASE_URL=sqlite:////data/polgate.db UPLOAD_DIR=/data/uploads
+# Where the arbiter looks for FastPDN's export, mounted read-only; nothing reads it unless
+# ARBITER=true.
+ENV FASTPDN_DIR=/models/fastpdn
 
 # The volume holds the database, the uploads and, when VAULT_KEY is empty, the generated key.
 VOLUME ["/data"]

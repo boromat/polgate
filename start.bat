@@ -127,6 +127,12 @@ if /i "%JUDGE%"=="ollama" (
     echo       Stage 2 will fail and the fallback policy will apply.
   )
 )
+set "ARBITER_PROBLEM="
+for /f "delims=" %%p in ('%PY% -c "from polgate.config import get_settings; from polgate.masking import arbiter_problem; print(arbiter_problem(get_settings()) or str())" 2^>nul') do set "ARBITER_PROBLEM=%%p"
+if defined ARBITER_PROBLEM (
+  echo Note: ARBITER=true but the arbiter cannot run ^(%ARBITER_PROBLEM%^); the hub masks with the
+  echo       spaCy model alone. README.md, under "the arbiter", says what it needs.
+)
 if defined ADMIN_PW (set "PASSWORD_HINT=the password from .env") else (set "PASSWORD_HINT=the password in data\initial-admin-password (written on first start)")
 
 echo.

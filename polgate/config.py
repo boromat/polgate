@@ -81,6 +81,12 @@ class Settings(BaseSettings):
 
     # NLP
     spacy_model: str = "pl_core_news_md"
+    #: polanon's arbiter: FastPDN read beside the spaCy model, more people and places masked, for
+    #: about 1 GB more memory. It needs polanon[arbiter] and FastPDN exported once; without them
+    #: the hub masks with the spaCy guard alone and the admin panel says why.
+    arbiter: bool = False
+    #: Where FastPDN was exported for the arbiter; empty is polanon's ~/.cache/polanon/fastpdn.
+    fastpdn_dir: str = ""
 
     # UI
     default_language: str = "pl"  # pl | en

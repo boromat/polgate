@@ -246,7 +246,7 @@ moved to polanon and has grown since; the current numbers are in its
       name typed after a token's colon, `<OSOBA_4:Kubiak>` masked as `<OSOBA_4:<OSOBA_5>>`; one
       or two letters left where two known values cross are no value, so the last check no longer
       refuses for them. The hub does not use `plain_input`, so the colon fix reaches its chat.
-      The arbiter of 0.4.5 is not switched on. The leak evaluation still finds 0 of 125.
+      The arbiter of 0.4.5 is a setting of its own, below. The leak evaluation still finds 0 of 125.
 - [x] A title draws `<OSOBA_1:<OSOBA_2>>`, a name typed after a token's colon and masked, as one
       bar: `polgate.tokens.DRAWN_TOKEN_RE` is what the title code in `polgate/llm/router.py` and
       `redacted`/`redacted_plain` in `polgate/rendering.py` read. It is for drawing only; the
@@ -262,6 +262,14 @@ moved to polanon and has grown since; the current numbers are in its
       under one `RLock`: the model is not shared safely between threads, and polanon masks in a
       thread, so the hub masks one text at a time, as polanon's gateway does with one worker.
       A deployment with several uvicorn workers gets a set of guards per process.
+- [x] polanon's arbiter as `ARBITER` and `FASTPDN_DIR` (`polgate/config.py`), off by default.
+      `masking.arbiter_problem` says why one asked for cannot run (`model`: `SPACY_MODEL` is not
+      `pl_core_news_md`; `missing`: `polanon[arbiter]` or the export), and the hub then masks with
+      the spaCy guard alone: the dashboard warns, `run.sh` and `start.bat` print a note, the log
+      says so once. The image installs `.[ocr,arbiter]`, about 90 MB, and sets
+      `FASTPDN_DIR=/models/fastpdn` for a read-only mount; the export is not in the image (about
+      500 MB, CC-BY-4.0, made with torch). On the leak evaluation it changes no number and takes
+      about 1.3 times as long; its gain is on prose the spaCy model misses (polanon's numbers).
 
 ### Search in long attachments (in 0.2.0)
 - [x] Search in long attachments, stage A: the files of one conversation. A file over the

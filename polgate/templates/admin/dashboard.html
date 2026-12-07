@@ -7,6 +7,9 @@
     <a class="link" href="/admin/policy">{{ t("admin.policy") }}</a>
   </p>
 {% endif %}
+{% if arbiter_warning %}
+  <p class="alert warn spaced-below">{{ t(arbiter_warning) }}</p>
+{% endif %}
 {% if default_password %}
   <p class="alert warn spaced-below">{{ t("admin.default_password") }}
     <a class="link" href="/account">{{ t("account.change") }}</a>
@@ -25,6 +28,7 @@
   <p class="policy-summary">
     <span>{{ t("policy.vault_ttl_short", days=policy.vault_ttl_days) if policy.vault_ttl_days else t("policy.forever") }}</span>
     <span>{{ t("policy.history_ttl_short", days=policy.history_ttl_days) if policy.history_ttl_days else t("policy.history_forever") }}</span>
+    {% if arbiter_on %}<span>{{ t("policy.arbiter_on") }}</span>{% endif %}
     <a class="link" href="/admin/policy">{{ t("admin.policy") }}</a>
   </p>
 </div>
