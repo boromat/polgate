@@ -598,6 +598,25 @@ async def test_a_surname_typed_after_a_tokens_colon_never_reaches_the_provider(t
     assert "Kowalski" not in json.dumps(captured, ensure_ascii=False)
 
 
+async def test_a_name_after_an_escape_written_out_in_a_pasted_log_never_reaches_the_provider(
+    turn_setup,
+):
+    """A log or a tool's JSON pasted with its escapes written out, a line break as the two
+    characters "\\n": the guards read the "n" as part of the next word, and the name went out
+    whole until polanon 0.4.4."""
+    session, conversation, user, _, policy = turn_setup
+    anonymizer = Anonymizer([PersonNameGuard()], enabled=set(ENTITY_TYPES))
+    captured: list[dict] = []
+    text = 'Streść notatkę: {"note": "Rozmowa:\\r\\nKatarzyna Testowska prosi o fakturę"}'
+
+    await _collect(session, conversation, user, anonymizer, policy, ["ok"], captured, text=text)
+
+    payload = json.dumps(captured, ensure_ascii=False)
+    assert "<OSOBA_1>" in payload
+    assert "Katarzyna" not in payload
+    assert "Testowska" not in payload
+
+
 async def test_a_value_the_masking_missed_is_refused_and_never_logged(
     turn_setup, monkeypatch, caplog
 ):

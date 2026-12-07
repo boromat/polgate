@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- polanon 0.4.6 or later is required (from 0.4.3). It masks a name right after an escape written
+  out, as a log or a tool's JSON pasted into a message has them: "Katarzyna Testowska" after
+  `\r\n` went out whole, and with the spaCy model the first name went out. Its guards also find a
+  name typed after a token's colon that the conversation had not named before, and a letter or
+  two left where two known values cross no longer makes the last check refuse a message. Its
+  arbiter, off by default, stays off. The leak evaluation still finds 0 of 125.
+
 ## [0.4.3] - 2026-11-22
 
 The hub requires polanon 0.4.3 and hands it three things it did itself: the last check before a

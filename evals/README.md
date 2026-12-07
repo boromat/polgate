@@ -107,6 +107,11 @@ mappings was then written into one of them once more in another shape: the new c
 shapes the old one missed (88 in capitals, 57 in lowercase, 64 with no-break spaces and 16 with
 their spaces left out), and the old one found none the new one missed.
 
+On 7 December 2026 with polanon 0.4.6, which the hub now requires, the result is the same: 0 of
+125 values leaked, 0 phrases masked anyway, no turn refused, 60 of 60 answers restored exactly and
+the same 2 values masked off the list. The search in attachments still reaches 16 of 16 with the
+hub's ranking.
+
 Having found no leak in conversations its author wrote says little about conversations nobody has
 written yet. Each new miss belongs in `conversations.json`, and in `known_gaps.json` until polanon
 fixes it.
