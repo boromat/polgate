@@ -3,12 +3,14 @@
 The tests check one case each. This evaluation answers the question they cannot: in conversations
 written the way people write them, how much personal data reaches the provider?
 
-[`conversations.json`](conversations.json) holds 27 made-up conversations, 60 turns in all: payroll
+[`conversations.json`](conversations.json) holds 30 made-up conversations, 65 turns in all: payroll
 and rental files attached, a CV whose file name is the candidate's name, an e-mail pasted with its
-signature, a surname in another case two messages later, a PESEL typed wrong, an English reply, and
-two conversations with no personal data at all. Each one lists the values that must not reach the
-provider (`must_not_leak`, 125 in all) and ordinary phrases that must reach it as written
-(`must_survive`, 76), such as "Lista płac" next to the surname Lis.
+signature, a surname in another case two messages later, a PESEL typed wrong, an English reply, a
+ticket and a CRM export pasted with their escapes written out, a template with a surname typed after
+a token's colon, logins written as first.last, and two conversations with no personal data at all.
+Each one lists the values that must not reach the provider (`must_not_leak`, 131 in all) and
+ordinary phrases that must reach it as written (`must_survive`, 81), such as "Lista płac" next to
+the surname Lis.
 
 [`run.py`](run.py) plays every conversation through the running hub the way a browser does: it
 signs in, uploads and approves the attachments, sends each turn and reads the answer stream. Masking,
@@ -112,6 +114,16 @@ On 7 December 2026 with polanon 0.4.6, which the hub now requires, the result is
 the same 2 values masked off the list. The search in attachments still reaches 16 of 16 with the
 hub's ranking.
 
+Three conversations joined them for 0.5.0, from what polanon 0.4.4 to 0.4.6 fixed: a ticket and a
+CRM export pasted with their escapes written out, a template with a surname typed after a token's
+colon, and logins written as first.last. With them, on polanon 0.4.6, 0 of 131 values leak, 0 of 81
+phrases are masked anyway, no turn is refused and 65 of 65 answers come back exactly, the surname
+after the colon and the escapes included. The hub at 0.4.3 on polanon 0.4.3 sends 3 of the new
+values whole, so `--check` fails there: the two names of the CRM export, written with `\u` escapes,
+and the surname after the colon. The logins were already masked. A first name right after a
+written-out "\r\n" is not counted, since the evaluation finds a value only as a word of its own and
+that name begins with the escape's "n": 0.4.3 sent "Katarzyna" there, and 0.4.6 masks it.
+
 Having found no leak in conversations its author wrote says little about conversations nobody has
 written yet. Each new miss belongs in `conversations.json`, and in `known_gaps.json` until polanon
 fixes it.
@@ -124,7 +136,7 @@ says, and the other numbers were those of the mock judge.
 ## What these numbers do not show
 
 - **The author wrote the conversations.** The hub's author wrote them and knows polanon's rules, so
-  they are not a sample of real traffic, and 27 conversations are few. They are mostly Polish, with
+  they are not a sample of real traffic, and 30 conversations are few. They are mostly Polish, with
   one in English. Read the numbers as a regression check that says how the hub behaves on these
   conversations, not as a leak rate to expect in a company.
 - **The lists are a judgement too.** Company names, company addresses and a city on its own are not

@@ -44,7 +44,8 @@ All notable changes to this project are recorded here. The format follows
   `\r\n` went out whole, and with the spaCy model the first name went out. Its guards also find a
   name typed after a token's colon that the conversation had not named before, and a letter or
   two left where two known values cross no longer makes the last check refuse a message. The leak
-  evaluation still finds 0 of 125.
+  evaluation has three conversations more for what 0.4.4 to 0.4.6 fixed, and finds 0 of 131 values
+  leaked; the hub at 0.4.3 on polanon 0.4.3 sends 3 of the new ones.
 - **The Docker image runs Python 3.14** (from 3.12). Every dependency has wheels for 3.15 as well,
   but onnxruntime, which polanon's arbiter needs, does not yet, so the image stops at 3.14.
 

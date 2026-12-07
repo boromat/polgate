@@ -390,5 +390,34 @@
     ],
     "must_not_leak": ["Długiej 17", "Teresy Głowackiej", "600 450 781", "Głowacka"],
     "must_survive": ["zlecenie odbioru", "kwadrans wcześniej"]
+  },
+  {
+    "id": "pasted-export-escapes",
+    "attachments": [],
+    "turns": [
+      "Wklejam wpis z systemu zgłoszeń: {\"ticket\": 4182, \"note\": \"Rozmowa telefoniczna:\\r\\nKatarzyna Testowska prosi o korektę faktury.\"}. Streść, czego chce klientka.",
+      "Eksport z CRM: {\"notatka\": \"Spotkanie z Wi\\u015bniewskim w poniedziałek, potem telefon do \\u0141ukasza Malinowskiego.\"}. Zrób z tego listę zadań."
+    ],
+    "must_not_leak": ["Testowska", "Wi\\u015bniewskim", "\\u0141ukasza Malinowskiego"],
+    "must_survive": ["korektę faktury", "listę zadań"]
+  },
+  {
+    "id": "typed-token-with-a-name",
+    "attachments": [],
+    "turns": [
+      "Poprawiony szablon od prawników: Pełnomocnikiem jest <OSOBA_1:Kubiak> z działu zakupów. Przeredaguj to zdanie na bardziej formalne."
+    ],
+    "must_not_leak": ["Kubiak"],
+    "must_survive": ["z działu zakupów"]
+  },
+  {
+    "id": "account-logins",
+    "attachments": [],
+    "turns": [
+      "Konta anna.kowalczyk i tomasz.wrobel trzeba odblokować w systemie kadrowym. Napisz zgłoszenie do IT.",
+      "Dopisz, że tomasz.wrobel potrzebuje też dostępu do drukarki."
+    ],
+    "must_not_leak": ["anna.kowalczyk", "tomasz.wrobel"],
+    "must_survive": ["zgłoszenie do IT", "dostępu do drukarki"]
   }
 ]
