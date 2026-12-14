@@ -44,6 +44,7 @@ from polgate.llm.openai_compat import LLMError, assert_no_raw_values, embed
 from polgate.models import KnowledgeChunk, KnowledgeDocument, Policy
 from polgate.retrieval.search import SearchUnavailableError
 from polgate.retrieval.select import Passage, Vector, choose, from_blob, rank, render, unit
+from polgate.tokens import WRITTEN_TOKEN_RE
 from polgate.vault.fingerprints import EXPIRED
 
 logger = logging.getLogger(__name__)
@@ -281,14 +282,18 @@ def _conversation_token(
 
 
 def _next_token(stable: str, conversation: Mapping[str, str]) -> str:
-    """Return the next free token of the conversation's numbering for the type of ``stable``."""
+    """Return the next free token of the conversation's numbering for the type of ``stable``.
+
+    A surname's key counts with its person's number: ``<OSOBA_1:nazwisko:celownik>`` keeps 1 taken
+    after the row of ``<OSOBA_1>`` itself expired, as polanon's own numbering keeps it.
+    """
     entity_type = entity_type_for_token(stable)
     label = _label(token_for(entity_type, 1))
     # As polanon counts: a number of more than six digits is an identifier somebody typed.
     numbers = [
         int(match["n"])
         for token in conversation
-        if (match := _TOKEN_RE.fullmatch(token)) is not None
+        if (match := WRITTEN_TOKEN_RE.fullmatch(token)) is not None
         and match["label"] == label
         and len(match["n"]) <= _COUNTED_DIGITS
     ]

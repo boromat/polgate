@@ -632,3 +632,12 @@ async def test_a_title_holding_a_token_the_store_lost_reaches_the_model_without_
     passages = provider.knowledge()
     assert "<OSOBA_999999999999>" not in passages
     assert "Umowa [dane wygasłe / expired data].txt" in passages
+
+
+def test_a_new_person_from_the_base_skips_a_number_a_surname_still_holds():
+    """The person's own row expired before the row of their surname alone, <OSOBA_1:nazwisko>."""
+    from polgate.knowledge.search import _next_token
+
+    conversation = {"<OSOBA_1:nazwisko>": "Kowalski", "<PESEL_1>": PESEL}
+    assert _next_token("<OSOBA_123456789012>", conversation) == "<OSOBA_2>"
+    assert _next_token("<PESEL_123456789012>", conversation) == "<PESEL_2>"
