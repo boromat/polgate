@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from polanon.policy import TOKEN_PATTERN
+from polanon.policy import LABEL_TO_ENTITY, TOKEN_PATTERN
 from polanon.stream_restore import RESTORED_TOKEN_PATTERN
 
 #: A token, with the case a model may write after a colon.
@@ -40,3 +40,24 @@ DRAWN_TOKEN_RE = re.compile(
 def base_token(match: re.Match[str]) -> str:
     """Return the token a match of :data:`WRITTEN_TOKEN_RE` declines, as the mapping holds it."""
     return f"<{match['label']}_{match['n']}>"
+
+
+def base_of(key: str) -> str:
+    """Return the token a key of a mapping belongs to, or the key itself when it is no token.
+
+    From polanon 0.5.0 a mapping holds a person's surname written alone under the person's token,
+    with ``nazwisko`` and the surname's case after it: ``<OSOBA_1:nazwisko:celownik>`` holds
+    "Kowalskiemu", the surname of ``<OSOBA_1>``, "Jan Kowalski".
+    """
+    match = WRITTEN_TOKEN_RE.fullmatch(key)
+    return key if match is None else base_token(match)
+
+
+def entity_type_of(key: str) -> str:
+    """Return the entity type a key of a mapping stands for, or ``UNKNOWN``.
+
+    polanon's ``entity_type_for_token`` reads a token without a colon, so before 0.5.0 it gives
+    ``UNKNOWN`` for a surname's key, ``<OSOBA_1:nazwisko:celownik>``, which holds a ``PERSON``.
+    """
+    match = WRITTEN_TOKEN_RE.fullmatch(key)
+    return "UNKNOWN" if match is None else LABEL_TO_ENTITY.get(match["label"], "UNKNOWN")

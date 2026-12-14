@@ -6,6 +6,22 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+The hub installs the newest polanon by itself, so these changes are needed before polanon 0.5.0
+reaches an installation: with it, erasing a person left their surname written alone behind.
+
+### Fixed
+
+- **Erasing a person takes their surname written alone, as polanon 0.5.0 masks it.** polanon 0.5.0
+  writes a surname alone with its person's token, "Kowalskiemu" after "Jan Kowalski" as
+  `<OSOBA_1:nazwisko:celownik>`, and the hub stored such a key as `UNKNOWN`, which a data subject
+  request never tied to the person: after an erasure the vault row holding "Kowalskiemu" stayed,
+  and so did the surname in the message as typed and in the stored answer, where a search for
+  "Kowalskiemu" still found it. Such a key now goes with its person, a row already stored as
+  `UNKNOWN` included, and new rows are stored as `PERSON` whatever polanon is installed. The export
+  writes the surname where the text had it, not the whole name. Where another person of the
+  conversation bears the surname too, it is erased only in the texts that hold the person's token
+  for it, so the namesake's messages are neither exported nor changed.
+
 ## [0.5.0] - 2026-12-07
 
 The hub requires polanon 0.4.6, offers its arbiter as `ARBITER`, off by default, and keeps the

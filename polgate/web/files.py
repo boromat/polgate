@@ -10,7 +10,6 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import RedirectResponse, Response
 from polanon import AnonymizationResult, JudgeError
-from polanon.policy import entity_type_for_token
 from sqlmodel import Session
 
 from polgate import audit
@@ -32,6 +31,7 @@ from polgate.policy_loader import get_policy
 from polgate.rendering import render
 from polgate.retention import remove_upload
 from polgate.retrieval import store as passages
+from polgate.tokens import entity_type_of
 from polgate.vault import fingerprints
 from polgate.vault import store as vault
 from polgate.web.chat import build_anonymizer
@@ -194,7 +194,7 @@ async def _ingest(
             session,
             conversation_id,
             result.mapping,
-            {token: entity_type_for_token(token) for token in result.mapping},
+            {token: entity_type_of(token) for token in result.mapping},
             policy.vault_ttl_days,
         )
         asset = FileAsset(

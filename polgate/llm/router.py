@@ -16,7 +16,6 @@ from typing import Literal
 import httpx
 from polanon import Anonymizer, StreamRestorer, mask_known_values
 from polanon.judge.base import JudgeError
-from polanon.policy import entity_type_for_token
 from sqlmodel import Session, col, select
 
 from polgate import audit, masking
@@ -36,7 +35,7 @@ from polgate.models import (
     utcnow,
 )
 from polgate.retrieval.search import AttachmentSearch, SearchResult, SearchUnavailableError
-from polgate.tokens import DRAWN_TOKEN_RE
+from polgate.tokens import DRAWN_TOKEN_RE, entity_type_of
 from polgate.vault import fingerprints
 from polgate.vault import store as vault
 
@@ -439,7 +438,7 @@ async def run_turn(
             yield TurnEvent("error", detail="refused_unmasked")
             return
 
-        entity_types = {token: entity_type_for_token(token) for token in turn_mapping}
+        entity_types = {token: entity_type_of(token) for token in turn_mapping}
         vault.save_mapping(
             session, _require_id(conversation), turn_mapping, entity_types, policy.vault_ttl_days
         )

@@ -122,6 +122,29 @@ def test_an_upload_name_is_kept_masked_at_rest_and_shown_whole_to_its_owner(admi
     assert "CV Jan Kowalski.txt" in response.text
 
 
+def test_an_upload_stores_a_surname_written_alone_as_a_person(admin_client):
+    """From polanon 0.5.0 "Kowalskiemu" here is <OSOBA_1:nazwisko:celownik>, Jan Kowalski's."""
+    from polgate.models import VaultEntry
+    from polgate.vault import store as vault
+
+    admin_client.get("/chat")
+    admin_client.post(
+        f"/files/upload?conversation_id={_conversation_id()}",
+        files={
+            "file": (
+                "urlop.txt",
+                "Jan Kowalski prosi o urlop. Przekaż Kowalskiemu dokumenty.".encode(),
+                "text/plain",
+            )
+        },
+    )
+
+    with Session(get_engine()) as session:
+        rows = session.exec(select(VaultEntry)).all()
+        types = {vault.decrypt(row.value_enc): row.entity_type for row in rows}
+    assert types["Jan Kowalski"] == types["Kowalskiemu"] == "PERSON"
+
+
 def test_unsupported_upload_is_reported_to_the_user(admin_client):
     admin_client.get("/chat")
     response = admin_client.post(
