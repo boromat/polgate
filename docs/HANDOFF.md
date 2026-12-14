@@ -279,6 +279,46 @@ moved to polanon and has grown since; the current numbers are in its
       500 MB, CC-BY-4.0, made with torch). On the leak evaluation it changes no number and takes
       about 1.3 times as long; its gain is on prose the spaCy model misses (polanon's numbers).
 
+### Unreleased: polanon 0.5.0 (2026-12-14)
+The hub installs the newest polanon by itself, so this has to be released before polanon 0.5.0
+reaches an installation. Tested against polanon 0.4.6 and 0.4.8, and against 0.5.0 from its
+`main` and its release branch, with `PYTHONPATH` set to a checkout of each.
+- [x] A surname written alone is its person's key, `<OSOBA_1:nazwisko:celownik>` for "Kowalskiemu"
+      after "Jan Kowalski", where 0.4.x gave it `<OSOBA_2>`. The hub stored the key as `UNKNOWN`
+      (polanon's `entity_type_for_token` reads it only from 0.5.0), and `subjects._matches` tied a
+      lone surname to its person through `PERSON` rows alone, so erasing Jan Kowalski left the row,
+      the surname in the message as typed and in the stored answer. `polgate.tokens.entity_type_of`
+      now types the key in the router and the upload, `subjects._type_of` reads a row stored as
+      `UNKNOWN` from its key, and `_matches` takes every key whose token before the colon is the
+      person's (`polgate.tokens.base_of`); the lone-surname guess no longer takes a key polanon
+      wrote with another person's token. The export looks up the key as written before the token
+      it declines, so the surname is not written as the whole name.
+- [x] A surname another person of the conversation bears too (`subjects._shared`) is no spelling
+      looked for everywhere: with "Piotr Kowalski" in the conversation, "Kowalski" would have
+      found Piotr Kowalski's messages, exported them as typed and erased the surname in them. It
+      is erased in the texts that hold the person's token for it (`subjects._forms_in`).
+- [x] Every case a name was written or restored in is erased: `_forms_in` restores each of the
+      person's tokens in a text with `polanon.stream_restore.restored`, as the answer was restored,
+      so "Jana Kowalskiego" (`<OSOBA_1:dopełniacz>`, no key of the mapping) in a message and
+      "Janowi Kowalskiemu" or a surname the model wrote in an answer go too. Before, a message
+      that named the person in two cases kept the second, on every polanon since 0.4.0.
+- [x] `knowledge.search._next_token` counts a surname's key with its person's number, so a person
+      the knowledge base brings never takes `<OSOBA_1>` while `<OSOBA_1:nazwisko:...>` still holds
+      it after the person's own row expired.
+- [x] The six types 0.5.0 adds are named in both languages and grouped on the policy page: a new
+      group, Cases and property, for `CASE_NUMBER`, `CASE_REFERENCE`, `LAND_REGISTER` and
+      `PARCEL`; `COORDINATES` with people and places, `KSEF` with money.
+- [x] The leak evaluation: "I C 1234/24" came off `must_survive`, since 0.5.0 masks it; 0 of 131
+      values leak on 0.4.6 and on 0.5.0.
+- [ ] Once the hub requires polanon 0.5.0: put "I C 1234/24" on `must_not_leak` of `court-case`,
+      drop `SURNAME_TOKENS` and its skip in `tests/test_subjects.py`, and consider polanon's
+      `entity_type_for_token`, which reads a surname's key from 0.5.0, in place of
+      `polgate.tokens.entity_type_of`.
+- Left as they are, both erring on the safe side: a queued message, which has no masked text yet,
+  keeps a surname another person bears too; and a text holding a surname's token is checked
+  against its person's row, so once that row expires before the surname's own, the token is
+  replaced with the expired marker on replay although the surname's row could still restore it.
+
 ### Search in long attachments (in 0.2.0)
 - [x] Search in long attachments, stage A: the files of one conversation. A file over the
       attachment budget is indexed on the first turn that needs it, in passages of
@@ -426,10 +466,12 @@ that is also a word typed in lowercase before a common surname.
 - In polanon: surrogate mode (Faker `pl_PL`, declension-aware restore) behind a flag.
 - [x] Per-subject export and deletion, for data-subject requests: `polgate/subjects.py` and
   Admin, Data subjects (`polgate/web/subjects.py`), tests in `tests/test_subjects.py`. Found by the
-  stable token of the value, so every case of a name; a lone surname goes with the person only
-  while nobody else in the conversation or the knowledge base bears it. Not found: a form of the
-  name the hub never stored, in a conversation whose mapping expired. Every message and file is
-  decrypted for each request, which is fine for a company's hub and slow for a very large one.
+  stable token of the value, so every case of a name; a surname polanon 0.5.0 wrote with the
+  person's token is theirs, and a lone surname with a token of its own goes with the person only
+  while nobody else in the conversation or the knowledge base bears it (see *polanon 0.5.0*
+  above). Not found: a form of the name the hub never stored, in a conversation whose mapping
+  expired. Every message and file is decrypted for each request, which is fine for a company's
+  hub and slow for a very large one.
 - Alembic, once the schema starts changing in ways `polgate/schema.py` cannot express. That module
   adds columns and refuses everything else on purpose; a rename, a retype or a data migration still
   needs a real tool. Additive changes need nothing.
