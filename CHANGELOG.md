@@ -6,8 +6,13 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-The hub installs the newest polanon by itself, so these changes are needed before polanon 0.5.0
-reaches an installation: with it, erasing a person left their surname written alone behind.
+## [0.5.1] - 2026-12-14
+
+The release to run with polanon 0.5.0, which a fresh install takes by itself and this image is
+built with. On 0.5.0, erasing a person left their surname written alone behind; 0.5.1 erases it,
+and every case the person's name was written or restored in, names the six types 0.5.0 masks by
+default, keeps the leak evaluation passing on it and passes its tests with `httpx2`, which spaCy
+now installs. The hub still accepts polanon 0.4.6 or later.
 
 ### Added
 
