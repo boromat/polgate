@@ -9,7 +9,7 @@ signature, a surname in another case two messages later, a PESEL typed wrong, an
 ticket and a CRM export pasted with their escapes written out, a template with a surname typed after
 a token's colon, logins written as first.last, and two conversations with no personal data at all.
 Each one lists the values that must not reach the provider (`must_not_leak`, 131 in all) and
-ordinary phrases that must reach it as written (`must_survive`, 81), such as "Lista płac" next to
+ordinary phrases that must reach it as written (`must_survive`, 80), such as "Lista płac" next to
 the surname Lis.
 
 [`run.py`](run.py) plays every conversation through the running hub the way a browser does: it
@@ -123,6 +123,15 @@ values whole, so `--check` fails there: the two names of the CRM export, written
 and the surname after the colon. The logins were already masked. A first name right after a
 written-out "\r\n" is not counted, since the evaluation finds a value only as a word of its own and
 that name begins with the escape's "n": 0.4.3 sent "Katarzyna" there, and 0.4.6 masks it.
+
+On 14 December 2026, ahead of its release, polanon 0.5.0 (the code on its `main` and on the
+release branch) masks the court case number of `court-case`, "I C 1234/24", as `<SYGNATURA_1>`:
+`CASE_NUMBER` is one of six types it adds, on by default. The conversation listed the number among
+the phrases that must reach the provider as written, so `--check` failed. It came off that list,
+and it is on neither until the hub requires 0.5.0, since 0.4.6 to 0.4.8 send it as written; then
+it goes on `must_not_leak`. With polanon 0.4.6 and with 0.5.0 alike, 0 of 131 values leak, 0 of 80
+phrases are masked anyway, no turn is refused and 65 of 65 answers come back exactly; 0.5.0 masks
+3 values off the list, the case number and the 2 that 0.4.6 masks too.
 
 Having found no leak in conversations its author wrote says little about conversations nobody has
 written yet. Each new miss belongs in `conversations.json`, and in `known_gaps.json` until polanon
