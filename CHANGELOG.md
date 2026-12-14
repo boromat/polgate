@@ -27,6 +27,10 @@ reaches an installation: with it, erasing a person left their surname written al
   restored into it, "Janowi Kowalskiemu" for `<OSOBA_1:celownik>`, and from polanon 0.5.0 a
   surname the model writes in a case of its own. Each of the person's tokens in a text is now
   restored as polanon restored it, and that form erased too.
+- **A person the knowledge base brings no longer takes a number a surname still holds.** Once the
+  row of `<OSOBA_1>` expired before the row of the surname alone, `<OSOBA_1:nazwisko:celownik>`,
+  the next person from the knowledge base became `<OSOBA_1>` as well, which polanon's own
+  numbering never does.
 
 ## [0.5.0] - 2026-12-07
 
