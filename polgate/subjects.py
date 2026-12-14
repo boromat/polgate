@@ -10,7 +10,9 @@ A value is the person's when it is the same value however it is spelled: polanon
 it does not depend on the case a name stands in or the groups an identifier is written in, so
 "Jana Kowalskiego" in one conversation and "Jan Kowalski" in the request are one person. Every
 token that stood for such a value, in its conversation or in the knowledge base, is the person's
-too, and so is every message or file whose original text holds one of the spellings found.
+too, and so is the surname written alone that polanon gave the person's token,
+``<OSOBA_1:nazwisko:celownik>``, and every message or file whose original text holds one of the
+spellings found.
 
 :func:`export` writes what was found with only this person restored: other people stay tokens, so
 an answer to one person's request does not hand over everybody else in the same conversation.
@@ -45,7 +47,7 @@ from polgate.models import (
     VaultEntry,
     utcnow,
 )
-from polgate.tokens import WRITTEN_TOKEN_RE, base_token
+from polgate.tokens import WRITTEN_TOKEN_RE, base_of, base_token, entity_type_of
 from polgate.vault import store as vault
 
 #: What stands where a person's value or token was, once erased.
@@ -71,7 +73,8 @@ class SubjectReport:
     knowledge_tokens: dict[str, str] = field(default_factory=dict)
     knowledge_chunks: list[KnowledgeChunk] = field(default_factory=list)
     knowledge_documents: list[KnowledgeDocument] = field(default_factory=list)
-    #: Every spelling of the value found, the request's own included.
+    #: Every spelling of the value found, the request's own included, but a surname another
+    #: person bears too, which is erased only where the person's token stood for it.
     forms: set[str] = field(default_factory=set)
 
     @property
@@ -116,13 +119,16 @@ def find(session: Session, value: str) -> SubjectReport:
     entries = [(e, vault.decrypt(e.value_enc)) for e in session.exec(select(VaultEntry)).all()]
     scopes: dict[int, list[tuple[str, str, str]]] = {}
     for entry, held in entries:
-        scopes.setdefault(entry.conversation_id, []).append((entry.token, entry.entity_type, held))
+        scopes.setdefault(entry.conversation_id, []).append((entry.token, _type_of(entry), held))
     by_token = {(e.conversation_id, e.token): e for e, _ in entries}
     for conversation_id, scope in scopes.items():
-        for token, held in _matches(stable, value, scope).items():
+        found = _matches(stable, value, scope)
+        shared = _shared(stable, scope, found)
+        for token, held in found.items():
             report.vault_entries.append(by_token[(conversation_id, token)])
             report.tokens.setdefault(conversation_id, {})[token] = held
-            report.forms.add(held)
+            if token not in shared:
+                report.forms.add(held)
     knowledge = [
         (row.token, row.entity_type, vault.decrypt(row.value_enc))
         for row in session.exec(select(KnowledgeToken)).all()
@@ -136,20 +142,36 @@ def find(session: Session, value: str) -> SubjectReport:
     return report
 
 
+def _type_of(entry: VaultEntry) -> str:
+    """Return a vault row's entity type, read from its token where it was stored as unknown.
+
+    The hub stored a surname's key, ``<OSOBA_1:nazwisko:celownik>``, as ``UNKNOWN`` until it read
+    the type of such a key itself.
+    """
+    return entity_type_of(entry.token) if entry.entity_type == "UNKNOWN" else entry.entity_type
+
+
 def _matches(stable: Pseudonyms, request: str, scope: list[tuple[str, str, str]]) -> dict[str, str]:
     """Return the tokens of one scope, a conversation or the knowledge base, that are the person.
 
-    A token is when its value is the request however spelled. So is a surname a token holds on
-    its own, "Kowalskiego" beside "Jan Kowalski", as polanon masks the surname of a person it found
-    by the full name, but only while no other person of the scope bears it: it may be Piotr
-    Kowalski's as well, and erasing it would erase him.
+    A token is when its value is the request however spelled, and so is every key polanon wrote
+    with such a token before its colon: from polanon 0.5.0 a surname written alone takes its
+    person's token, "Kowalskiemu" beside "Jan Kowalski" is ``<OSOBA_1:nazwisko:celownik>``, and is
+    the person's whoever else bears the surname. A surname with a token of its own, as polanon
+    wrote every one before 0.5.0 and still writes one that two people of the conversation bear, is
+    the person's only while no other person of the scope bears it: it may be Piotr Kowalski's as
+    well, and erasing it would take Piotr Kowalski's surname with it.
     """
     found = {
         token: held
         for token, entity_type, held in scope
         if _same(stable, request, held, entity_type)
     }
-    people = [(token, held) for token, entity_type, held in scope if entity_type == "PERSON"]
+    people = [
+        (token, held)
+        for token, entity_type, held in scope
+        if entity_type == "PERSON" and base_of(token) == token
+    ]
     surnames = {held.split()[-1] for token, held in people if token in found and " " in held}
     others = [held.split()[-1] for token, held in people if token not in found and " " in held]
     for token, held in people:
@@ -159,7 +181,32 @@ def _matches(stable: Pseudonyms, request: str, scope: list[tuple[str, str, str]]
             _same(stable, s, held, "PERSON") for s in others
         ):
             found[token] = held
+    found.update({token: held for token, _, held in scope if base_of(token) in found})
     return found
+
+
+def _shared(
+    stable: Pseudonyms, scope: list[tuple[str, str, str]], found: Mapping[str, str]
+) -> set[str]:
+    """Return the tokens of ``found`` holding a surname alone another person of the scope bears.
+
+    Such a surname is the person's only where polanon wrote it with their token, so it is erased
+    in the texts that hold that token. Looked for as a spelling everywhere, it would find the
+    namesake's messages, export them as typed and erase the namesake's surname in them.
+    """
+    others = [
+        held.split()[-1]
+        for token, entity_type, held in scope
+        if entity_type == "PERSON" and token not in found and " " in held
+    ]
+    return {
+        token
+        for token, entity_type, held in scope
+        if token in found
+        and entity_type == "PERSON"
+        and " " not in held
+        and any(_same(stable, s, held, "PERSON") for s in others)
+    }
 
 
 def _same(stable: Pseudonyms, request: str, held: str, entity_type: str) -> bool:
@@ -185,7 +232,12 @@ def _holds(text: str, forms: Iterable[str]) -> bool:
 
 
 def _tokens_of(text: str) -> set[str]:
-    return {base_token(match) for match in WRITTEN_TOKEN_RE.finditer(text)}
+    """Return the tokens of a masked text, each as written and as the token it declines."""
+    return {
+        token
+        for match in WRITTEN_TOKEN_RE.finditer(text)
+        for token in (match.group(0), base_token(match))
+    }
 
 
 def _find_messages(session: Session, report: SubjectReport) -> None:
@@ -307,9 +359,17 @@ def _restored(
 
 
 def _replace_tokens(text: str, replacements: Mapping[str, str]) -> str:
-    return WRITTEN_TOKEN_RE.sub(
-        lambda match: replacements.get(base_token(match), match.group(0)), text
-    )
+    """Replace each token a mapping key is written as, or else the token it declines.
+
+    A surname's token, ``<OSOBA_1:nazwisko:celownik>``, is a key of its own that holds the surname
+    as written; read as ``<OSOBA_1>`` it would give the person's whole name in its place.
+    """
+
+    def replace(match: re.Match[str]) -> str:
+        written = match.group(0)
+        return replacements.get(written, replacements.get(base_token(match), written))
+
+    return WRITTEN_TOKEN_RE.sub(replace, text)
 
 
 def erase(session: Session, report: SubjectReport) -> dict[str, int]:
@@ -325,8 +385,9 @@ def erase(session: Session, report: SubjectReport) -> dict[str, int]:
     }
     for message in report.messages:
         own = erased_tokens.get(message.conversation_id, {})
+        forms = _forms_in(report, message.conversation_id, message.content_sent)
         message.content_sent = _replace_tokens(message.content_sent, own)
-        message.content_original_enc = _erased(message.content_original_enc, report.forms)
+        message.content_original_enc = _erased(message.content_original_enc, forms)
         message.token_fingerprints = _without(message.token_fingerprints, own)
         session.add(message)
     counts["uploads_deleted"] = _erase_files(session, report, erased_tokens)
@@ -345,13 +406,14 @@ def _erase_files(
     deleted = 0
     for asset in report.files:
         own = erased_tokens.get(asset.conversation_id, {})
+        forms = _forms_in(report, asset.conversation_id, asset.text_sent)
         asset.text_sent = _replace_tokens(asset.text_sent, own)
         asset.filename = _replace_tokens(asset.filename, own)
         asset.token_fingerprints = _without(asset.token_fingerprints, own)
         for column in ("text_original_enc", "filename_enc"):
             encrypted = getattr(asset, column)
             if encrypted:
-                setattr(asset, column, _erased(encrypted, report.forms))
+                setattr(asset, column, _erased(encrypted, forms))
         if asset.storage_path:
             # The bytes as uploaded hold the person and cannot be edited in place.
             Path(asset.storage_path).unlink(missing_ok=True)
@@ -381,6 +443,17 @@ def _erase_knowledge(session: Session, report: SubjectReport) -> None:
     tokens = list(report.knowledge_tokens)
     session.exec(delete(KnowledgeTokenUse).where(col(KnowledgeTokenUse.token).in_(tokens)))
     session.exec(delete(KnowledgeToken).where(col(KnowledgeToken.token).in_(tokens)))
+
+
+def _forms_in(report: SubjectReport, conversation_id: int, masked: str) -> set[str]:
+    """Return the spellings to erase from the original of one masked text.
+
+    Every spelling found, and the value each of the person's tokens in the text holds: a surname
+    another person bears too is no spelling of the person's everywhere, but it is where polanon
+    wrote it with the person's token.
+    """
+    own = report.tokens.get(conversation_id, {})
+    return report.forms | {own[token] for token in _tokens_of(masked) if token in own}
 
 
 def _erased(encrypted: str, forms: Iterable[str]) -> str:

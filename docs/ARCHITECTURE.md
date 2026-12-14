@@ -134,12 +134,15 @@ Keep model changes additive and no installation needs a migration step.
 `polgate/subjects.py` finds one person in every shape the hub keeps them: a vault row or a
 knowledge base value that is the requested value however spelled, by polanon's stable token,
 which ignores the case a name stands in; every token that stood for one; and every message, file
-or queued message whose original text holds a spelling found. A lone surname that polanon masked
-beside the full name is the person's too, unless another person of the same conversation or of the
-knowledge base bears it. The export writes the masked texts with only this person's tokens
-restored; erasure replaces each spelling and token with a marker, drops the erased tokens from the
-fingerprints and deletes the vault rows, the knowledge base values and the stored uploads. The
-value travels in a POST body only, and the audit trail records a keyed fingerprint of it.
+or queued message whose original text holds a spelling found. A surname written alone that polanon
+0.5.0 masked with the person's token, `<OSOBA_1:nazwisko:celownik>`, is the person's; one with a
+token of its own, as earlier releases masked every one, is the person's too unless another person
+of the same conversation or of the knowledge base bears it. A surname another person bears is
+erased only in the texts that hold the person's token for it, never looked for everywhere. The
+export writes the masked texts with only this person's tokens restored; erasure replaces each
+spelling and token with a marker, drops the erased tokens from the fingerprints and deletes the
+vault rows, the knowledge base values and the stored uploads. The value travels in a POST body
+only, and the audit trail records a keyed fingerprint of it.
 
 ## Policies (admin panel, single row)
 - `hil_chat` / `hil_files`: `auto` (send, preview after) or `review` (approve mask before sending).

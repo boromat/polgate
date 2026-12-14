@@ -1,12 +1,13 @@
 """Data subject requests: one person found in every shape the hub keeps, exported, erased."""
 
 import json
+import re
 
 import httpx
 import pytest
 from polanon import Anonymizer, PersonNameGuard, RegexGuard
-from polanon.policy import ENTITY_TYPES
-from sqlmodel import Session, select
+from polanon.policy import CASED_TOKEN_PATTERN, ENTITY_TYPES
+from sqlmodel import Session, col, select
 
 from polgate import subjects
 from polgate.auth.passwords import hash_password
@@ -29,6 +30,10 @@ from polgate.vault import fingerprints
 from polgate.vault import store as vault
 
 PESEL = "50810112354"  # born in 1850: a valid checksum that belongs to nobody
+#: From polanon 0.5.0 a surname written alone takes its person's token, with "nazwisko" and its
+#: case after it: "Kowalskiemu" after "Jan Kowalski" is <OSOBA_1:nazwisko:celownik>. Before, it
+#: had a token of its own, <OSOBA_2>.
+SURNAME_TOKENS = "part" in re.compile(CASED_TOKEN_PATTERN).groupindex
 
 
 class Provider:
@@ -36,6 +41,15 @@ class Provider:
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         chunk = json.dumps({"choices": [{"delta": {"content": "Pismo do <OSOBA_1:dopełniacz>."}}]})
+        return httpx.Response(200, content=f"data: {chunk}\n\ndata: [DONE]\n\n".encode())
+
+
+class Echo:
+    """Answers every turn with the message as the provider received it, its tokens and all."""
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        sent = json.loads(request.content)["messages"][-1]["content"]
+        chunk = json.dumps({"choices": [{"delta": {"content": sent}}]})
         return httpx.Response(200, content=f"data: {chunk}\n\ndata: [DONE]\n\n".encode())
 
 
@@ -53,9 +67,10 @@ def people(db_session):
     return worker, first, second
 
 
-async def _turn(session, user, conversation, text):
+async def _turn(session, user, conversation, text, provider=None):
     anonymizer = Anonymizer([RegexGuard(), PersonNameGuard()], enabled=set(ENTITY_TYPES))
-    async with httpx.AsyncClient(transport=httpx.MockTransport(Provider().handler)) as client:
+    handler = (provider or Provider()).handler
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         return [
             event
             async for event in run_turn(
@@ -377,3 +392,148 @@ def test_a_surname_another_person_bears_too_is_not_erased_with_the_first():
     assert subjects._matches(pseudonyms(), "Jan Kowalski", scope) == {"<OSOBA_1>": "Jan Kowalski"}
     alone = scope[:2]
     assert set(subjects._matches(pseudonyms(), "Jan Kowalski", alone)) == {"<OSOBA_1>", "<OSOBA_2>"}
+
+
+def test_a_surname_polanon_wrote_with_the_persons_token_is_theirs_beside_a_namesake():
+    """<OSOBA_1:nazwisko> is Jan Kowalski's; a "Kowalski" with a token of its own may be Piotr's."""
+    from polgate.knowledge.index import pseudonyms
+
+    scope = [
+        ("<OSOBA_1>", "PERSON", "Jan Kowalski"),
+        ("<OSOBA_1:nazwisko>", "PERSON", "Kowalski"),
+        ("<OSOBA_2>", "PERSON", "Piotr Kowalski"),
+        ("<OSOBA_3>", "PERSON", "Kowalski"),
+    ]
+    assert subjects._matches(pseudonyms(), "Jan Kowalski", scope) == {
+        "<OSOBA_1>": "Jan Kowalski",
+        "<OSOBA_1:nazwisko>": "Kowalski",
+    }
+
+
+def test_a_surname_polanon_wrote_as_one_persons_is_never_taken_for_anothers():
+    """<OSOBA_2:nazwisko> is Anna Nowak's, whose own row expired: Jan Nowak does not take it."""
+    from polgate.knowledge.index import pseudonyms
+
+    scope = [("<OSOBA_5>", "PERSON", "Jan Nowak"), ("<OSOBA_2:nazwisko>", "PERSON", "Nowak")]
+    assert subjects._matches(pseudonyms(), "Jan Nowak", scope) == {"<OSOBA_5>": "Jan Nowak"}
+
+
+#: "Kowalskiemu" here is <OSOBA_1:nazwisko:celownik> from polanon 0.5.0, <OSOBA_2> before.
+LEAVE = "Jan Kowalski prosi o urlop. Przekaż Kowalskiemu dokumenty."
+
+
+async def test_a_turn_stores_a_surname_written_alone_as_a_person(db_session, people):
+    worker, first, _ = people
+    await _turn(db_session, worker, first, LEAVE)
+
+    rows = db_session.exec(select(VaultEntry)).all()
+    assert {vault.decrypt(row.value_enc): row.entity_type for row in rows} == {
+        "Jan Kowalski": "PERSON",
+        "Kowalskiemu": "PERSON",
+    }
+
+
+async def test_erasing_a_person_takes_their_surname_written_alone(db_session, people):
+    worker, first, _ = people
+    await _turn(db_session, worker, first, LEAVE, Echo())
+
+    report = subjects.find(db_session, "Jan Kowalski")
+    assert "Kowalskiemu" in report.tokens[first.id].values()
+    subjects.erase(db_session, report)
+
+    assert db_session.exec(select(VaultEntry)).all() == []
+    for message in db_session.exec(select(Message)).all():
+        assert "Kowalsk" not in vault.decrypt(message.content_original_enc)
+        assert "<OSOBA_" not in message.content_sent
+    assert subjects.find(db_session, "Kowalskiemu").found is False
+
+
+async def test_the_export_writes_a_surname_alone_as_the_message_had_it(db_session, people):
+    """Written as its person's value, the surname's token gave "Przekaż Jan Kowalski dokumenty"."""
+    worker, first, _ = people
+    await _turn(db_session, worker, first, LEAVE, Echo())
+
+    exported = json.loads(subjects.export(db_session, subjects.find(db_session, "Jan Kowalski")))
+
+    messages = exported["conversations"][0]["messages"]
+    assert [(m["text"], m["as_typed"]) for m in messages] == [(LEAVE, False)] * 2
+
+
+def test_a_surname_stored_without_a_type_goes_with_its_person(db_session, people):
+    """The hub stored the key of a surname written alone as UNKNOWN until it read its type."""
+    _worker, first, _ = people
+    vault.save_mapping(
+        db_session,
+        first.id,
+        {"<OSOBA_1>": "Jan Kowalski", "<OSOBA_1:nazwisko>": "Kowalski"},
+        {"<OSOBA_1>": "PERSON", "<OSOBA_1:nazwisko>": "UNKNOWN"},
+        None,
+    )
+    db_session.add(
+        Message(
+            conversation_id=first.id,
+            role=MessageRole.USER,
+            content_original_enc=vault.encrypt("Jan Kowalski prosi o urlop. Kowalski wróci jutro."),
+            content_sent="<OSOBA_1> prosi o urlop. <OSOBA_1:nazwisko> wróci jutro.",
+        )
+    )
+    db_session.commit()
+
+    report = subjects.find(db_session, "Jan Kowalski")
+    subjects.erase(db_session, report)
+
+    assert report.tokens == {
+        first.id: {"<OSOBA_1>": "Jan Kowalski", "<OSOBA_1:nazwisko>": "Kowalski"}
+    }
+    message = db_session.exec(select(Message)).one()
+    erased = f"{ERASED} prosi o urlop. {ERASED} wróci jutro."
+    assert message.content_sent == erased
+    assert vault.decrypt(message.content_original_enc) == erased
+    assert db_session.exec(select(VaultEntry)).all() == []
+
+
+#: A surname alone polanon gives Jan Kowalski, then a namesake who joins the conversation later.
+NAMESAKE = [
+    "Jan Kowalski prosi o urlop. Kowalski wróci w poniedziałek.",
+    "Piotr Kowalski pyta o grafik.",
+]
+
+
+async def test_a_namesake_keeps_their_messages_when_a_person_is_erased(db_session, people):
+    """Piotr Kowalski's message holds "Kowalski", which Jan Kowalski's surname is written as too."""
+    worker, first, _ = people
+    for text in NAMESAKE:
+        await _turn(db_session, worker, first, text, Echo())
+
+    report = subjects.find(db_session, "Jan Kowalski")
+    exported = subjects.export(db_session, report)
+    subjects.erase(db_session, report)
+
+    assert "Piotr" not in exported
+    messages = db_session.exec(select(Message).order_by(col(Message.id))).all()
+    assert [vault.decrypt(m.content_original_enc) for m in messages[2:]] == [NAMESAKE[1]] * 2
+    assert "Piotr Kowalski" in [
+        vault.decrypt(e.value_enc) for e in db_session.exec(select(VaultEntry))
+    ]
+
+
+@pytest.mark.skipif(not SURNAME_TOKENS, reason="before polanon 0.5.0 a surname alone was nobody's")
+async def test_a_surname_polanon_wrote_as_the_persons_is_erased_where_it_stood(db_session, people):
+    """polanon wrote the first "Kowalski" with Jan Kowalski's token: it is erased there only."""
+    worker, first, _ = people
+    for text in NAMESAKE:
+        await _turn(db_session, worker, first, text, Echo())
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Kowalski"))
+
+    messages = db_session.exec(select(Message).order_by(col(Message.id))).all()
+    erased = f"{ERASED} prosi o urlop. {ERASED} wróci w poniedziałek."
+    assert [vault.decrypt(m.content_original_enc) for m in messages] == [
+        erased,
+        erased,
+        NAMESAKE[1],
+        NAMESAKE[1],
+    ]
+    assert [vault.decrypt(e.value_enc) for e in db_session.exec(select(VaultEntry))] == [
+        "Piotr Kowalski"
+    ]
