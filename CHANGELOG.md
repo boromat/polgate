@@ -21,6 +21,12 @@ reaches an installation: with it, erasing a person left their surname written al
   writes the surname where the text had it, not the whole name. Where another person of the
   conversation bears the surname too, it is erased only in the texts that hold the person's token
   for it, so the namesake's messages are neither exported nor changed.
+- **Erasing a person takes every case their name was written in.** A message that named the
+  person twice, "Jan Kowalski" and "Jana Kowalskiego", kept the second as typed: polanon writes it
+  as `<OSOBA_1:dopełniacz>`, and the mapping holds the first. An answer kept the name as it was
+  restored into it, "Janowi Kowalskiemu" for `<OSOBA_1:celownik>`, and from polanon 0.5.0 a
+  surname the model writes in a case of its own. Each of the person's tokens in a text is now
+  restored as polanon restored it, and that form erased too.
 
 ## [0.5.0] - 2026-12-07
 
