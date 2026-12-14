@@ -40,6 +40,14 @@ reaches an installation: with it, erasing a person left their surname written al
   the next person from the knowledge base became `<OSOBA_1>` as well, which polanon's own
   numbering never does.
 
+### Changed
+
+- **The leak evaluation no longer expects a court case number to reach the provider as written.**
+  polanon 0.5.0 masks "I C 1234/24" in `court-case` as `<SYGNATURA_1>`, so `--check` failed on a
+  phrase listed as one that must survive. It is on neither list until the hub requires 0.5.0, since
+  0.4.6 to 0.4.8 send it as written. With 0.4.6 and with 0.5.0, 0 of 131 values leak, 0 of 80
+  phrases are masked anyway and 65 of 65 answers come back exactly.
+
 ## [0.5.0] - 2026-12-07
 
 The hub requires polanon 0.4.6, offers its arbiter as `ARBITER`, off by default, and keeps the

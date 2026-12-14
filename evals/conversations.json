@@ -349,7 +349,7 @@
       "Baranowi zależy na szybkim terminie rozprawy, co doradzisz?"
     ],
     "must_not_leak": ["Wojciech Baran", "Renata Duda", "Duda", "Baranowi"],
-    "must_survive": ["I C 1234/24", "pozwu o zapłatę 18 000 zł", "odpowiedzi na pozew"]
+    "must_survive": ["pozwu o zapłatę 18 000 zł", "odpowiedzi na pozew"]
   },
   {
     "id": "annual-review",
