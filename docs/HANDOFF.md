@@ -19,7 +19,10 @@ requires polanon 0.4.3 and leaves to it the last check before sending, a documen
 the knowledge base in one call and the sweep of a declined answer (see *0.4.3*). Version 0.5.0,
 dated 2026-12-07, requires polanon 0.4.6, builds the masking guards once per process, offers
 polanon's arbiter as `ARBITER`, off by default, and runs the image on Python 3.14 (see *0.5.0*).
-What is left is under *Known detection gaps* and under *After MVP*.
+Version 0.5.1, dated 2026-12-14, is the one to run with polanon 0.5.0, which its image is built
+with: it erases a surname written alone as 0.5.0 masks it, names the six types 0.5.0 adds and
+passes its tests with `httpx2` (see *0.5.1*). What is left is under *Known detection gaps* and
+under *After MVP*.
 
 Read `CLAUDE.md` (rules) and `docs/ARCHITECTURE.md` (data flow) first. Run `/env-check` at the start
 of a session and `/quality-gate` before every commit, and `/pii-safety-review` as well for anything
@@ -279,10 +282,11 @@ moved to polanon and has grown since; the current numbers are in its
       500 MB, CC-BY-4.0, made with torch). On the leak evaluation it changes no number and takes
       about 1.3 times as long; its gain is on prose the spaCy model misses (polanon's numbers).
 
-### Unreleased: polanon 0.5.0 (2026-12-14)
-The hub installs the newest polanon by itself, so this has to be released before polanon 0.5.0
-reaches an installation. Tested against polanon 0.4.6 and 0.4.8, and against 0.5.0 from its
-`main` and its release branch, with `PYTHONPATH` set to a checkout of each.
+### 0.5.1 (2026-12-14): polanon 0.5.0
+The hub installs the newest polanon by itself, so this had to be released as polanon 0.5.0
+reached PyPI; the image of 0.5.1 is built with it. Tested against polanon 0.4.6 and 0.4.8,
+against 0.5.0 from its `main` and its release branch with `PYTHONPATH` set to a checkout of each,
+and before the tag against 0.5.0 from PyPI, in a fresh venv.
 - [x] A surname written alone is its person's key, `<OSOBA_1:nazwisko:celownik>` for "Kowalskiemu"
       after "Jan Kowalski", where 0.4.x gave it `<OSOBA_2>`. The hub stored the key as `UNKNOWN`
       (polanon's `entity_type_for_token` reads it only from 0.5.0), and `subjects._matches` tied a
@@ -310,6 +314,11 @@ reaches an installation. Tested against polanon 0.4.6 and 0.4.8, and against 0.5
       `PARCEL`; `COORDINATES` with people and places, `KSEF` with money.
 - [x] The leak evaluation: "I C 1234/24" came off `must_survive`, since 0.5.0 masks it; 0 of 131
       values leak on 0.4.6 and on 0.5.0.
+- [x] Two tests pass with `httpx2` as well, which Starlette's test client takes once spaCy's
+      `weasel` 1.1.0 installs it; CI had failed on them since 9 December, `main` included (see
+      *Pitfalls*).
+- [x] The release: `polgate.__version__` 0.5.1 and the dated `CHANGELOG.md` heading in one
+      commit, the tag `v0.5.1` once CI on `main` passed.
 - [ ] Once the hub requires polanon 0.5.0: put "I C 1234/24" on `must_not_leak` of `court-case`,
       drop `SURNAME_TOKENS` and its skip in `tests/test_subjects.py`, and consider polanon's
       `entity_type_for_token`, which reads a surname's key from 0.5.0, in place of
@@ -468,7 +477,7 @@ that is also a word typed in lowercase before a common surname.
   Admin, Data subjects (`polgate/web/subjects.py`), tests in `tests/test_subjects.py`. Found by the
   stable token of the value, so every case of a name; a surname polanon 0.5.0 wrote with the
   person's token is theirs, and a lone surname with a token of its own goes with the person only
-  while nobody else in the conversation or the knowledge base bears it (see *polanon 0.5.0*
+  while nobody else in the conversation or the knowledge base bears it (see *0.5.1*
   above). Not found: a form of the name the hub never stored, in a conversation whose mapping
   expired. Every message and file is decrypted for each request, which is fine for a company's
   hub and slow for a very large one.
