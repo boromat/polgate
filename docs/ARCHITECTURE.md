@@ -140,9 +140,11 @@ token of its own, as earlier releases masked every one, is the person's too unle
 of the same conversation or of the knowledge base bears it. A surname another person bears is
 erased only in the texts that hold the person's token for it, never looked for everywhere. The
 export writes the masked texts with only this person's tokens restored; erasure replaces each
-spelling and token with a marker, drops the erased tokens from the fingerprints and deletes the
-vault rows, the knowledge base values and the stored uploads. The value travels in a POST body
-only, and the audit trail records a keyed fingerprint of it.
+spelling and token with a marker, and in each original text also the form every one of the
+person's tokens there was restored to, "Janowi Kowalskiemu" for `<OSOBA_1:celownik>`. It drops the
+erased tokens from the fingerprints and deletes the vault rows, the knowledge base values and the
+stored uploads. The value travels in a POST body only, and the audit trail records a keyed
+fingerprint of it.
 
 ## Policies (admin panel, single row)
 - `hil_chat` / `hil_files`: `auto` (send, preview after) or `review` (approve mask before sending).

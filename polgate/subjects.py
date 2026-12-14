@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from polanon import PseudonymCollisionError, Pseudonyms
+from polanon.stream_restore import restored
 from sqlmodel import Session, col, delete, select
 
 from polgate.knowledge.index import pseudonyms
@@ -448,12 +449,19 @@ def _erase_knowledge(session: Session, report: SubjectReport) -> None:
 def _forms_in(report: SubjectReport, conversation_id: int, masked: str) -> set[str]:
     """Return the spellings to erase from the original of one masked text.
 
-    Every spelling found, and the value each of the person's tokens in the text holds: a surname
-    another person bears too is no spelling of the person's everywhere, but it is where polanon
-    wrote it with the person's token.
+    Every spelling found, and each of the person's tokens in the text restored as its original
+    has it. A token with a case is no key of the mapping: polanon wrote "Jana Kowalskiego" after
+    "Jan Kowalski" as ``<OSOBA_1:dopełniacz>``, and an answer's ``<OSOBA_1:celownik>`` or
+    ``<OSOBA_1:nazwisko:biernik>`` was restored declined. A surname another person bears too is
+    no spelling of the person's everywhere, but it is where polanon wrote it with their token.
     """
     own = report.tokens.get(conversation_id, {})
-    return report.forms | {own[token] for token in _tokens_of(masked) if token in own}
+    written = {
+        restored(match.group(0), own)
+        for match in WRITTEN_TOKEN_RE.finditer(masked)
+        if match.group(0) in own or base_token(match) in own
+    }
+    return report.forms | {form for form in written if form}
 
 
 def _erased(encrypted: str, forms: Iterable[str]) -> str:

@@ -37,10 +37,13 @@ SURNAME_TOKENS = "part" in re.compile(CASED_TOKEN_PATTERN).groupindex
 
 
 class Provider:
-    """Answers every turn by naming the person in another case."""
+    """Answers every turn with one text, by default naming the person in another case."""
+
+    def __init__(self, answer: str = "Pismo do <OSOBA_1:dopełniacz>.") -> None:
+        self.answer = answer
 
     def handler(self, request: httpx.Request) -> httpx.Response:
-        chunk = json.dumps({"choices": [{"delta": {"content": "Pismo do <OSOBA_1:dopełniacz>."}}]})
+        chunk = json.dumps({"choices": [{"delta": {"content": self.answer}}]})
         return httpx.Response(200, content=f"data: {chunk}\n\ndata: [DONE]\n\n".encode())
 
 
@@ -537,3 +540,32 @@ async def test_a_surname_polanon_wrote_as_the_persons_is_erased_where_it_stood(d
     assert [vault.decrypt(e.value_enc) for e in db_session.exec(select(VaultEntry))] == [
         "Piotr Kowalski"
     ]
+
+
+async def test_erasing_a_person_takes_every_case_the_message_wrote_their_name_in(
+    db_session, people
+):
+    """polanon wrote "Jana Kowalskiego" as <OSOBA_1:dopełniacz>, which the mapping does not hold."""
+    worker, first, _ = people
+    await _turn(
+        db_session, worker, first, "Jan Kowalski prosi o urlop. Napisz do Jana Kowalskiego."
+    )
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Kowalski"))
+
+    question = db_session.exec(select(Message).where(Message.role == MessageRole.USER)).one()
+    assert vault.decrypt(question.content_original_enc) == (
+        f"{ERASED} prosi o urlop. Napisz do {ERASED}."
+    )
+
+
+async def test_erasing_a_person_takes_the_cases_their_name_was_restored_in(db_session, people):
+    """An answer restored "Janowi Kowalskiemu", and from polanon 0.5.0 "Kowalskiego" alone."""
+    worker, first, _ = people
+    answer = Provider("Wyślij to <OSOBA_1:celownik>, a kopię <OSOBA_1:nazwisko:dopełniacz>.")
+    await _turn(db_session, worker, first, "Napisz do Jana Kowalskiego w sprawie umowy.", answer)
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Kowalski"))
+
+    stored = db_session.exec(select(Message).where(Message.role == MessageRole.ASSISTANT)).one()
+    assert "Kowalsk" not in vault.decrypt(stored.content_original_enc)
