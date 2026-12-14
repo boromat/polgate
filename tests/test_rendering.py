@@ -3,6 +3,7 @@
 import os
 from datetime import UTC, datetime, timedelta, timezone
 
+import pytest
 from markupsafe import Markup
 
 from polgate import rendering
@@ -150,4 +151,33 @@ def test_a_type_no_group_names_goes_to_the_last_group_and_empty_groups_are_left_
     assert groups == [
         ("entity_group.documents", ["PESEL"]),
         ("entity_group.other", ["NOWY_TYP"]),
+    ]
+
+
+#: The types polanon 0.5.0 adds, masked by default.
+ADDED_IN_POLANON_0_5 = [
+    "LAND_REGISTER",
+    "PARCEL",
+    "CASE_NUMBER",
+    "COORDINATES",
+    "KSEF",
+    "CASE_REFERENCE",
+]
+
+
+@pytest.mark.parametrize("language", ["pl", "en"])
+def test_the_types_polanon_0_5_adds_are_named_in_both_languages(language):
+    from polgate.i18n import translator
+
+    t = translator(language)
+    names = [t(rendering.ENTITY_LABELS[e]) for e in ADDED_IN_POLANON_0_5]
+    assert all(not name.startswith("entity.") for name in names)
+    assert len(set(names)) == len(names)
+
+
+def test_the_types_polanon_0_5_adds_sit_in_groups_of_their_kind():
+    assert rendering.group_entities(ADDED_IN_POLANON_0_5) == [
+        ("entity_group.people", ["COORDINATES"]),
+        ("entity_group.cases", ["CASE_NUMBER", "CASE_REFERENCE", "LAND_REGISTER", "PARCEL"]),
+        ("entity_group.money", ["KSEF"]),
     ]

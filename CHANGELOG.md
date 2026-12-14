@@ -9,6 +9,14 @@ All notable changes to this project are recorded here. The format follows
 The hub installs the newest polanon by itself, so these changes are needed before polanon 0.5.0
 reaches an installation: with it, erasing a person left their surname written alone behind.
 
+### Added
+
+- **The admin pages name the six types polanon 0.5.0 masks by default**: land register numbers,
+  land parcels, case numbers of courts, bailiffs and prosecutors, offices' case references, GPS
+  coordinates and KSeF invoice numbers, in Polish and English. The first four make a group of
+  their own on the policy page, Cases and property; coordinates sit with people and places, KSeF
+  numbers with money. A type the hub does not know is still shown by its code, under Other.
+
 ### Fixed
 
 - **Erasing a person takes their surname written alone, as polanon 0.5.0 masks it.** polanon 0.5.0
