@@ -39,6 +39,13 @@ reaches an installation: with it, erasing a person left their surname written al
   row of `<OSOBA_1>` expired before the row of the surname alone, `<OSOBA_1:nazwisko:celownik>`,
   the next person from the knowledge base became `<OSOBA_1>` as well, which polanon's own
   numbering never does.
+- **CI passes again, on `main` as well.** Since 9 December 2026 spaCy installs `weasel` 1.1.0,
+  which brings `httpx2`, and Starlette's test client uses `httpx2` once it is installed. Two tests
+  relied on what `httpx` does: one set a forged session cookie beside the hub's own and passed only
+  because `httpx` sent the forged one last, and one handed the test client's cookies to an `httpx`
+  client, which cannot read `httpx2`'s. The first now edits the cookie in place and the second
+  passes the cookies as plain values, so both pass with either library. The hub itself calls the
+  provider through `httpx`, which `httpx2` does not touch.
 
 ### Changed
 

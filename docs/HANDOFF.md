@@ -501,5 +501,11 @@ that is also a word typed in lowercase before a common surname.
 - Two patterns describing the same organisation from opposite ends produce overlapping spans, and
   `merge_spans` keeps only one of them. A guard that can do that has to hand over the union itself,
   as `_coalesce` in polanon's `guards/company_pl.py` does, or half the name stays in the clear.
+- Starlette's test client uses `httpx2` once it is installed, and spaCy's `weasel` has installed it
+  since 1.1.0 (9 December 2026); without it, the client is `httpx`. Tests that touch the client's
+  cookies must work with both: edit a cookie in place (`cookies.set(name, value, domain=...,
+  path=...)` with the domain and path of the one the hub set), since a second cookie of the same
+  name is sent in an order that differs between the two, and hand cookies to an `httpx` client as
+  a plain `dict`, since `httpx` cannot read `httpx2`'s jar. The hub itself uses `httpx` only.
 - Nothing inline in a template. One `style="width: {{ x }}%"` is enough to force `unsafe-inline` into
   the Content-Security-Policy and undo the whole point of it; pass the number as `data-width` instead.

@@ -89,7 +89,13 @@ def test_the_page_language_follows_the_interface_language(app_client):
 def test_a_tampered_session_cookie_is_ignored(app_client):
     """The cookie is signed, so editing the user id in it just signs the visitor out."""
     app_client.post("/login", data={"username": "admin", "password": "admin-password"})
-    app_client.cookies.set(COOKIE_NAME, "1.fake-signature")
+    # Edited in place. Set without a domain, it went beside the hub's cookie, and the server read
+    # whichever of the two the client sent last: httpx sends the hub's first, httpx2, which
+    # Starlette's test client takes once it is installed, sends it last.
+    signed = next(c for c in app_client.cookies.jar if c.name == COOKIE_NAME)
+    app_client.cookies.set(COOKIE_NAME, "1.fake-signature", domain=signed.domain, path=signed.path)
+    sent = [c.value for c in app_client.cookies.jar if c.name == COOKIE_NAME]
+    assert sent == ["1.fake-signature"]
     response = app_client.get("/chat")
     assert response.status_code == 303
     assert response.headers["location"].startswith("/login")

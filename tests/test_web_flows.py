@@ -1023,8 +1023,10 @@ async def test_a_cancelled_upload_is_removed_once_its_reader_lets_go(admin_clien
     monkeypatch.setattr(files_web, "extract_text", slow_extract)
     conversation_id = _open_conversation(admin_client)
     transport = httpx.ASGITransport(app=admin_client.app)
+    # The cookies go over as plain values: once httpx2 is installed, Starlette's test client keeps
+    # them in httpx2's jar, which httpx's client cannot read.
     async with httpx.AsyncClient(
-        transport=transport, base_url="http://testserver", cookies=admin_client.cookies
+        transport=transport, base_url="http://testserver", cookies=dict(admin_client.cookies)
     ) as client:
         request = asyncio.create_task(
             client.post(
