@@ -1,12 +1,11 @@
 """Data subject requests: one person found in every shape the hub keeps, exported, erased."""
 
 import json
-import re
 
 import httpx
 import pytest
 from polanon import Anonymizer, PersonNameGuard, RegexGuard
-from polanon.policy import CASED_TOKEN_PATTERN, ENTITY_TYPES
+from polanon.policy import ENTITY_TYPES
 from sqlmodel import Session, col, select
 
 from polgate import subjects
@@ -30,10 +29,6 @@ from polgate.vault import fingerprints
 from polgate.vault import store as vault
 
 PESEL = "50810112354"  # born in 1850: a valid checksum that belongs to nobody
-#: From polanon 0.5.0 a surname written alone takes its person's token, with "nazwisko" and its
-#: case after it: "Kowalskiemu" after "Jan Kowalski" is <OSOBA_1:nazwisko:celownik>. Before, it
-#: had a token of its own, <OSOBA_2>.
-SURNAME_TOKENS = "part" in re.compile(CASED_TOKEN_PATTERN).groupindex
 
 
 class Provider:
@@ -421,7 +416,7 @@ def test_a_surname_polanon_wrote_as_one_persons_is_never_taken_for_anothers():
     assert subjects._matches(pseudonyms(), "Jan Nowak", scope) == {"<OSOBA_5>": "Jan Nowak"}
 
 
-#: "Kowalskiemu" here is <OSOBA_1:nazwisko:celownik> from polanon 0.5.0, <OSOBA_2> before.
+#: "Kowalskiemu" here is <OSOBA_1:nazwisko:celownik>.
 LEAVE = "Jan Kowalski prosi o urlop. Przekaż Kowalskiemu dokumenty."
 
 
@@ -520,7 +515,6 @@ async def test_a_namesake_keeps_their_messages_when_a_person_is_erased(db_sessio
     ]
 
 
-@pytest.mark.skipif(not SURNAME_TOKENS, reason="before polanon 0.5.0 a surname alone was nobody's")
 async def test_a_surname_polanon_wrote_as_the_persons_is_erased_where_it_stood(db_session, people):
     """polanon wrote the first "Kowalski" with Jan Kowalski's token: it is erased there only."""
     worker, first, _ = people
@@ -569,3 +563,86 @@ async def test_erasing_a_person_takes_the_cases_their_name_was_restored_in(db_se
 
     stored = db_session.exec(select(Message).where(Message.role == MessageRole.ASSISTANT)).one()
     assert "Kowalsk" not in vault.decrypt(stored.content_original_enc)
+
+
+#: A name first met in another case: "<OSOBA_1:narzędnik>", kept as "Piotr Wiśniewski".
+FIRST_IN_ANOTHER_CASE = "Umowa zawarta z Piotrem Wiśniewskim."
+
+
+async def test_the_export_writes_a_name_in_the_case_the_message_had(db_session, people):
+    """Written as the mapping holds it, the token gave "Umowa zawarta z Piotr Wiśniewski"."""
+    worker, first, _ = people
+    await _turn(db_session, worker, first, FIRST_IN_ANOTHER_CASE, Echo())
+
+    exported = json.loads(
+        subjects.export(db_session, subjects.find(db_session, "Piotr Wiśniewski"))
+    )
+
+    messages = exported["conversations"][0]["messages"]
+    assert [(m["text"], m["as_typed"]) for m in messages] == [(FIRST_IN_ANOTHER_CASE, False)] * 2
+
+
+async def test_a_case_written_in_one_conversation_finds_texts_with_no_token(db_session, people):
+    """A queued message has no masked text and an expired one no mapping: a spelling finds them.
+
+    The mapping keeps the nominative, so the case the name was written in is read from the masked
+    texts that hold the person's token.
+    """
+    from polgate.models import PendingTurn
+
+    worker, first, second = people
+    await _turn(db_session, worker, first, FIRST_IN_ANOTHER_CASE)
+    db_session.add_all(
+        [
+            Message(
+                conversation_id=second.id,
+                role=MessageRole.USER,
+                content_original_enc=vault.encrypt("Aneks z Piotrem Wiśniewskim."),
+                content_sent="Aneks z <OSOBA_1:narzędnik>.",
+            ),
+            PendingTurn(
+                conversation_id=second.id,
+                user_id=worker.id,
+                text_enc=vault.encrypt("Spotkanie z Piotrem Wiśniewskim."),
+            ),
+        ]
+    )
+    db_session.commit()
+
+    report = subjects.find(db_session, "Piotr Wiśniewski")
+    assert len(report.pending) == 1
+    subjects.erase(db_session, report)
+
+    assert db_session.exec(select(PendingTurn)).all() == []
+    for message in db_session.exec(select(Message)).all():
+        assert "Wiśniewsk" not in vault.decrypt(message.content_original_enc)
+
+
+def test_a_case_written_in_a_file_finds_the_queued_message_too(db_session, people):
+    from polgate.models import PendingTurn
+
+    worker, first, _ = people
+    db_session.add_all(
+        [
+            FileAsset(
+                conversation_id=first.id,
+                user_id=worker.id,
+                filename="umowa.txt",
+                mime_type="text/plain",
+                size_bytes=10,
+                storage_path="",
+                text_original_enc=vault.encrypt(FIRST_IN_ANOTHER_CASE),
+                text_sent="Umowa zawarta z <OSOBA_1:narzędnik>.",
+                status=FileStatus.APPROVED,
+            ),
+            PendingTurn(
+                conversation_id=first.id,
+                user_id=worker.id,
+                text_enc=vault.encrypt("Spotkanie z Piotrem Wiśniewskim."),
+            ),
+        ]
+    )
+    vault.save_mapping(db_session, first.id, {"<OSOBA_1>": "Piotr Wiśniewski"}, {}, None)
+    db_session.commit()
+
+    assert len(subjects.find(db_session, "Piotr Wiśniewski").pending) == 1
