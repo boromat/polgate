@@ -190,7 +190,8 @@ def _cosines(question_vector: Vector | None, passages: Sequence[Passage]) -> NDA
     if question_vector is None or any(p.vector is None for p in passages):
         raise ValueError("ranking by vectors needs a vector for the question and every passage")
     matrix = np.stack([p.vector for p in passages if p.vector is not None])
-    return (matrix @ question_vector).astype(np.float64)
+    cosines: NDArray[np.float64] = (matrix @ question_vector).astype(np.float64)
+    return cosines
 
 
 def word_scores(question: str, texts: Sequence[str]) -> NDArray[np.float64]:
