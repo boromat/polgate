@@ -214,10 +214,11 @@ async def _search_knowledge(
     query: KnowledgeQuery,
     question: str,
     mapping: dict[str, str],
+    sent: str,
 ) -> KnowledgeFound:
     """Find the knowledge base's passages; when the search cannot run, the turn goes on without."""
     try:
-        return await knowledge.search(query, question, mapping)
+        return await knowledge.search(query, question, mapping, sent)
     except SearchUnavailableError as exc:
         _knowledge_failed(session, conversation, user, exc)
         return KnowledgeFound()
@@ -398,6 +399,7 @@ async def run_turn(
                 query,
                 _search_question(query.anonymized, history),
                 result.mapping,
+                result.anonymized,
             )
         # The tokens the knowledge base's passages brought join the turn's mapping: the check
         # below reads them, the vault keeps them and the answer is restored with them.
