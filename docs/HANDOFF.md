@@ -334,7 +334,8 @@ and before the tag against 0.5.0 from PyPI, in a fresh venv.
       Wiśniewski". Every reader of masked text took such a token already (`WRITTEN_TOKEN_RE`); three
       places relied on the vault holding the name as typed.
 - [x] `subjects._learn_written_cases` reads the cases a name was written in from the masked texts,
-      so a queued message and a text whose mapping expired are found by them again.
+      so a queued message and a text whose mapping expired are found by them again (since replaced,
+      see `_every_case` below).
 - [x] The export restores each token in its case (`polanon.stream_restore.restored`), not as the
       mapping holds it.
 - [x] `knowledge.search._conversation_token` prefers the token the message went out with. The
@@ -345,9 +346,16 @@ and before the tag against 0.5.0 from PyPI, in a fresh venv.
       numbers of invoices and orders the hub had masked.
 - [x] A policy that names only types polanon does not know is read as masking off, which the pages
       say; polanon raises for it since 0.6.0 (`policy_loader.enabled_entities`).
-- [ ] Erasing a person leaves the name in the encrypted title of a knowledge base document whose
-      file name has it in another case, "regulamin Janem Wróblem.txt": the base holds the nominative
-      and its tokens carry no case, so no spelling tells the form. True of earlier versions too.
+- [x] Erasing a person takes the name out of the encrypted title of a knowledge base document and
+      of an attachment's file name: `subjects._erased_name` sets the original beside the masked name
+      and erases what stood under the person's tokens. Where that is not certain, as between two
+      tokens side by side, the masked name replaces the original.
+- [x] `subjects._every_case` looks for the whole name in all seven cases, which replaced reading
+      the cases from the masked texts, and `_erased_masked` erases a name masking let through from
+      the columns stored in plaintext, the conversation's title among them.
+- Not erased, on purpose or for want of a way: a name on the policy's denylist or allowlist, which
+  is a setting that masks it or leaves it readable; an account's user name; a surname alone in a
+  text whose mapping expired; and the vectors of a passage computed before the erasure.
 - [ ] With a knowledge base that knows the person, a name first written in another case is kept in
       that case: `KnowledgeSearch.prepare` hands the spelling to the masking as a known value.
 
@@ -501,8 +509,8 @@ that is also a word typed in lowercase before a common surname.
   stable token of the value, so every case of a name; a surname polanon 0.5.0 wrote with the
   person's token is theirs, and a lone surname with a token of its own goes with the person only
   while nobody else in the conversation or the knowledge base bears it (see *0.5.1*
-  above). Not found: a form of the name the hub never stored, in a conversation whose mapping
-  expired. Every message and file is decrypted for each request, which is fine for a company's
+  above). Not found: a surname alone, or a name polanon cannot decline in another case, in
+  a text whose mapping expired. Every message and file is decrypted for each request, which is fine for a company's
   hub and slow for a very large one.
 - Alembic, once the schema starts changing in ways `polgate/schema.py` cannot express. That module
   adds columns and refuses everything else on purpose; a rename, a retype or a data migration still
