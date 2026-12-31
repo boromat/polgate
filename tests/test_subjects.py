@@ -965,3 +965,159 @@ def test_a_queued_message_is_found_by_a_case_written_nowhere_else(db_session, pe
 )
 def test_an_identifier_is_matched_however_it_is_grouped(form, text):
     assert subjects._any_of({form}).sub(ERASED, text) == f"PESEL {ERASED} do akt"
+
+
+def _spread(session, worker, conversation, name):
+    """Store one person's name as typed in a title, a message, a file, a passage and a document."""
+    from polgate.models import KnowledgeChunk, KnowledgeDocument
+
+    document = KnowledgeDocument(
+        user_id=worker.id,
+        title=f"regulamin {name}.txt",
+        title_enc=vault.encrypt(f"regulamin {name}.txt"),
+    )
+    conversation.title = f"Umowa, {name}"
+    message = Message(
+        conversation_id=conversation.id,
+        role=MessageRole.USER,
+        content_original_enc=vault.encrypt(f"Umowa, {name}, do podpisu."),
+        content_sent=f"Umowa, {name}, do podpisu.",
+    )
+    asset = FileAsset(
+        conversation_id=conversation.id,
+        user_id=worker.id,
+        filename=f"CV {name}.txt",
+        filename_enc=vault.encrypt(f"CV {name}.txt"),
+        mime_type="text/plain",
+        size_bytes=20,
+        storage_path="",
+        text_original_enc=vault.encrypt(f"Kandydat: {name}"),
+        text_sent=f"CV {name}.txt\n\nKandydat: {name}",
+        status=FileStatus.APPROVED,
+    )
+    session.add_all([conversation, message, asset, document])
+    session.commit()
+    chunk = KnowledgeChunk(document_id=document.id, position=0, text_sent=f"Zatwierdza {name}.")
+    session.add(chunk)
+    session.commit()
+
+    def texts():
+        for row in (conversation, message, asset, document, chunk):
+            session.refresh(row)
+        return [
+            conversation.title,
+            message.content_sent,
+            vault.decrypt(message.content_original_enc),
+            asset.filename,
+            vault.decrypt(asset.filename_enc),
+            asset.text_sent,
+            vault.decrypt(asset.text_original_enc),
+            document.title,
+            vault.decrypt(document.title_enc),
+            chunk.text_sent,
+        ]
+
+    return texts
+
+
+@pytest.mark.parametrize(
+    ("asked", "written", "other"),
+    [
+        ("Jan Nowak", "Jan Nowak", "Jan Nowakowski"),
+        ("Jan Nowak", "Janem Nowakiem", "Jana Nowakowskiego"),
+        ("Jan Nowak", "JAN_NOWAK", "JAN_NOWAKOWSKI"),
+        ("Jan Nowakowski", "Janem Nowakowskim", "Jan Nowak"),
+        ("Jan Nowak", "Jan-Nowak", "Jan Nowaḱ"),
+        ("Jan Nowak", "Jana Nowaka", "Jana Nowaka2"),
+        ("Anna Nowak", "Anną Nowak", "Marianna Nowak"),
+        ("Anna Nowak", "Anny Nowak", "Anny Nowak-Kowalskiej"),
+        ("Nowak", "Nowakiem", "Nowakowskiego"),
+        ("Kowalska", "Kowalską", "Kowalskaja"),
+    ],
+)
+def test_a_longer_surname_is_another_person(db_session, people, asked, written, other):
+    """A request for Jan Nowak exported Jan Nowakowski's texts and left "[...]owski" in them."""
+    worker, first, second = people
+    theirs = _spread(db_session, worker, first, written)
+    others = _spread(db_session, worker, second, other)
+    before = others()
+
+    report = subjects.find(db_session, asked)
+    exported = subjects.export(db_session, report)
+    counts = subjects.erase(db_session, report)
+
+    assert others() == before
+    assert other not in exported
+    assert [counts[key] for key in ("conversations", "messages", "files")] == [1, 1, 1]
+    assert counts["knowledge_documents"] == counts["knowledge_passages"] == 1
+    assert all(ERASED in text and written not in text for text in theirs())
+
+
+async def test_a_longer_surname_keeps_its_vault_row_and_its_token(db_session, people):
+    worker, first, second = people
+    for conversation, name in ((first, "Janem Nowakiem"), (second, "Janem Nowakiem-Kowalskim")):
+        await _turn(db_session, worker, conversation, f"Umowa z {name}.")
+    query = select(Message).where(Message.conversation_id == second.id)
+    kept = [vault.decrypt(m.content_original_enc) for m in db_session.exec(query)]
+
+    report = subjects.find(db_session, "Jan Nowak")
+    subjects.erase(db_session, report)
+
+    assert set(report.tokens) == {first.id}
+    assert [vault.decrypt(m.content_original_enc) for m in db_session.exec(query)] == kept
+    rows = db_session.exec(select(VaultEntry)).all()
+    assert [vault.decrypt(row.value_enc) for row in rows] == ["Jan Nowak-Kowalski"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "text"),
+    [
+        ("50810112354", "nr 150810112354"),
+        ("50810112354", "nr 508101123549"),
+        ("50810112354", "nr 508-101-123-549"),
+        ("601234567", "tel. 48601234567"),
+        ("601234567", "nr 9900486012345678"),
+        ("I C 1234/24", "XI C 1234/24"),
+        ("I C 1234/24", "I C 1234/245"),
+        ("12345", "nr 123456"),
+        ("jan@example.com", "xjan@example.com"),
+        ("jan@example.com", "anna.jan@example.com"),
+        ("jan@example.com", "anna-jan@example.com"),
+        ("jan@example.com", "jan@example.com.pl"),
+        ("jan@example.com", "jan@example.community"),
+        ("jan@example.com", "jan@example.com-sklep.pl"),
+        ("601234567@example.com", "601234567@example.com.pl"),
+        ("ul. Lipowa 5", "ul. Lipowa 55"),
+        ("ul. Lipowa 5", "ul. Lipowa 5a"),
+    ],
+)
+def test_a_value_inside_a_longer_one_is_not_the_one_asked_about(asked, text):
+    assert subjects._any_of({asked}).search(text) is None
+
+
+@pytest.mark.parametrize(
+    ("asked", "text"),
+    [
+        ("Jan Nowak", "CV_{}.pdf"),
+        ("Jan Nowak", "2024_{}_2.pdf"),
+        ("Jan Nowak", "({}, {})"),
+        ("50810112354", "PESEL{}r."),
+        ("50810112354", "{}_2024.pdf"),
+        ("1234563218", "PL{}"),
+        ("601234567", "+48{}, 0048{}, +48 {}"),
+        ("12345", "ID{}"),
+        ("jan@example.com", "mailto:{}."),
+        ("jan@example.com", "Adres: {}.Proszę pisać"),
+        ("jan@example.com", "{}.pdf"),
+        ("jan@example.com", "<{}>, {}-Anna"),
+        ("(Jan Nowak)", "x{}x"),
+    ],
+)
+def test_a_value_beside_other_words_is_found(asked, text):
+    filled = text.replace("{}", asked)
+    assert subjects._any_of({asked}).sub(ERASED, filled) == text.replace("{}", ERASED)
+
+
+@pytest.mark.parametrize("text", ["JAN NOWAK-umowa", "umowa-jan-nowak-Lublin.pdf", "Jan.Nowak.pdf"])
+def test_a_name_is_found_in_capitals_and_joined(text):
+    assert ERASED in subjects._any_of({"Jan Nowak"}).sub(ERASED, text)

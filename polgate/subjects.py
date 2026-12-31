@@ -35,6 +35,7 @@ from polanon import PseudonymCollisionError, Pseudonyms
 from polanon.stream_restore import restored
 from sqlmodel import Session, col, delete, select
 
+from polgate.files.extract import SUPPORTED_SUFFIXES
 from polgate.knowledge.index import pseudonyms
 from polgate.models import (
     AttachmentChunk,
@@ -57,9 +58,19 @@ from polgate.vault import store as vault
 ERASED = "[dane usunięte / erased data]"
 #: A request shorter than this would match too much to be anybody's.
 MIN_VALUE_CHARS = 3
-#: A spelling shorter than this counts only as a word of its own: the surname "Lis" is a person,
-#: and "Lista" is not, as the last check before sending reads it too.
-_WHOLE_WORD_BELOW = 4
+#: A letter or a digit, which beside a spelling makes it part of a longer word; "_" does not, for
+#: file names join words with it. A mark written after its letter belongs to that letter.
+_LETTER = r"[^\W_]"
+_MARK = r"[\u0300-\u036f]"
+#: A word written with a capital, whatever case the rest of a pattern ignores.
+_CAPITALISED = "(?-i:[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż])"
+#: What makes an e-mail address the end of a longer one, "a.jan@example.com", or its beginning,
+#: "jan@example.com.pl". A full stop before a new sentence or a file's ending does not.
+_ADDRESS_BEFORE = rf"(?<!{_LETTER}[._%+\-])"
+_ADDRESS_AFTER = (
+    rf"(?!(?:-{_LETTER}+)*\.(?!{_CAPITALISED}|"
+    rf"(?:{'|'.join(sorted(suffix[1:] for suffix in SUPPORTED_SUFFIXES))})\b){_LETTER})"
+)
 #: The cases polanon's restore declines a name into, as a token writes them.
 _CASES = ("mianownik", "dopełniacz", "celownik", "biernik", "narzędnik", "miejscownik", "wołacz")
 #: What stands between two words of a name: spaces, or what a file name has for them.
@@ -68,6 +79,8 @@ _WORD_GAP = r"(?:[\s_\-]+|\.)"
 _DIGIT_GAP = r"[\s.\-]?"
 #: A value with this many digits, more than half of it, is an identifier.
 _IDENTIFIER_DIGITS = 6
+#: The digits of a Polish phone number without its country code.
+_PHONE_DIGITS = 9
 
 
 @dataclass
@@ -151,7 +164,7 @@ def find(session: Session, value: str) -> SubjectReport:
     ]
     report.knowledge_tokens = _matches(stable, value, knowledge)
     report.forms.update(report.knowledge_tokens.values())
-    report.forms.update(_every_case(report.forms))
+    report.forms.update(_every_case(report.forms), _surname_cases(value))
     spelled = _any_of(report.forms)
     _find_conversations(session, report, spelled)
     _find_messages(session, report, spelled)
@@ -204,7 +217,7 @@ def _matches(stable: Pseudonyms, request: str, scope: list[tuple[str, str, str]]
     # as one value, "CV_Janem_Wróblem.pdf", would give the name back.
     names = _every_case({request, *(held for token, held in people if token in found)})
     if names:
-        whole = re.compile(rf"(?<![^\W_])(?:{_any_of(names).pattern})(?![^\W_])", re.IGNORECASE)
+        whole = _any_of(names)
         found.update({token: held for token, _, held in scope if whole.search(held)})
     found.update({token: held for token, _, held in scope if base_of(token) in found})
     return found
@@ -219,6 +232,18 @@ def _every_case(forms: Iterable[str]) -> set[str]:
     """
     names = {" ".join(form.split()) for form in forms if len(form.split()) > 1}
     return {restored(f"<OSOBA_1:{case}>", {"<OSOBA_1>": name}) for name in names for case in _CASES}
+
+
+def _surname_cases(request: str) -> set[str]:
+    """Return a request of one word in every case it has as a surname, "Nowaka" for "Nowak".
+
+    Only the request itself: whoever asks for a surname alone means everybody who bears it.
+    polanon leaves some surnames as they are without a first name, so one is put before it.
+    """
+    if not request.replace("-", "").isalpha():
+        return set()
+    first = "Anna" if request.endswith("a") else "Jan"
+    return {name.split()[-1] for name in _every_case({f"{first} {request}"})}
 
 
 def _shared(
@@ -258,20 +283,36 @@ def _same(stable: Pseudonyms, request: str, held: str, entity_type: str) -> bool
 def _spelling(form: str) -> str:
     """Return the regex of one spelling, however its words or its digits are set apart.
 
-    A spelling is matched anywhere, or as a word of its own when it is short. A letter with a
-    mark over it is matched as two characters as well, as macOS writes file names.
+    A spelling is matched as words of their own: "Jan Nowak" is not the start of "Jan Nowakowski",
+    nor the end of "Marjan Nowak". A letter with a mark over it is matched as two characters as
+    well, as macOS writes file names.
     """
-    form = unicodedata.normalize("NFC", form)
+    form = unicodedata.normalize("NFC", form.strip())
     characters = [c for c in form if c.isalnum()]
     digits = sum(c.isdigit() for c in characters)
-    if digits >= _IDENTIFIER_DIGITS and 2 * digits > len(characters):
+    if digits >= _IDENTIFIER_DIGITS and 2 * digits > len(characters) and "@" not in form:
         return _identifier(form)
-    escaped = _WORD_GAP.join("".join(map(_character, word)) for word in form.split())
-    return rf"(?<!\w){escaped}(?!\w)" if len(form) < _WHOLE_WORD_BELOW else escaped
+    words = ["".join(map(_character, word)) for word in form.split()]
+    before = f"(?<!{_LETTER})(?<!{_MARK})" if form[0].isalnum() else ""
+    after = f"(?!{_LETTER}|{_MARK})" if form[-1].isalnum() else ""
+    if "@" in form and len(words) == 1:
+        return f"{_ADDRESS_BEFORE}{before}{words[0]}{after}{_ADDRESS_AFTER}"
+    if digits == len(characters):
+        before, after = r"(?<!\d)", r"(?!\d)"
+    # "Jan Nowak-Kowalski" is another person, and "jan-nowak-umowa.pdf" a file of this one.
+    spaced = r"\s+".join(words)
+    joined = f"|(?!{spaced}){_WORD_GAP.join(words)}" if len(words) > 1 else ""
+    return f"{before}(?:{spaced}(?!-{_CAPITALISED}){joined}){after}"
 
 
 def _identifier(form: str) -> str:
-    """Match an identifier in any grouping: as written, "I C 1234/24", in one run or in others."""
+    """Match an identifier in any grouping: as written, "I C 1234/24", in one run or in others.
+
+    A digit beside it makes it part of a longer number, and a letter does not where it begins or
+    ends with a digit: "PL1234563218" holds the number asked about. A phone number of nine digits
+    is matched after the country code too, "+48601234567".
+    """
+    characters = [c for c in form if c.isalnum()]
     pattern, between = "", ""
     for character in form:
         if not character.isalnum():
@@ -279,11 +320,16 @@ def _identifier(form: str) -> str:
             continue
         if not pattern:
             pattern = f"(?:{between})?"
+            if len(characters) == _PHONE_DIGITS and "".join(characters).isdigit():
+                pattern += r"(?:(?<!\d)|(?<=\+48)|(?<=\b0048))"
+            else:
+                pattern += r"(?<!\d)" if character.isdigit() else f"(?<!{_LETTER})"
         else:
             pattern += f"(?:{between}|{_DIGIT_GAP})" if between else _DIGIT_GAP
         pattern += character
         between = ""
-    return f"{pattern}(?:{between})?"
+    end = r"(?!\d)" if characters[-1].isdigit() else f"(?!{_LETTER})"
+    return f"{pattern}{end}(?:{between})?"
 
 
 def _character(character: str) -> str:

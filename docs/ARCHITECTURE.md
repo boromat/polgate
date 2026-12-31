@@ -131,23 +131,24 @@ renames or retypes: those are reported, and `python -m polgate.schema` prints th
 Keep model changes additive and no installation needs a migration step.
 
 ## Data subject requests
-`polgate/subjects.py` finds one person in every shape the hub keeps them: a vault row or a
-knowledge base value that is the requested value however spelled, by polanon's stable token,
-which ignores the case a name stands in; every token that stood for one; and every message, file
-or queued message whose original text holds a spelling found. The mapping keeps a name in the
-nominative, so a whole name is looked for in every case, "Piotrem Wiśniewskim" too, and joined as
-file names join it. In a file name or a title, what stood under the person's token is erased
-whatever its spelling; in the columns stored in plaintext, a name that masking let through is
-erased as well. A surname written alone that polanon masked with the person's token,
+`polgate/subjects.py` finds one person in every shape the hub keeps them: a vault row or a knowledge
+base value that is the requested value however spelled, by polanon's stable token, which ignores the
+case a name stands in; every token that stood for one; and every message, file or queued message
+whose original text holds a spelling found. The mapping keeps a name in the nominative, so a whole
+name is looked for in every case, "Piotrem Wiśniewskim" too, and joined as file names join it. A
+spelling is matched as words of their own, so "Jan Nowakowski" is not Jan Nowak, nor is a longer
+number or e-mail address the one inside it. In a file name or a title, what stood under the person's
+token is erased whatever its spelling; in the columns stored in plaintext, a name that masking let
+through is erased as well. A surname written alone that polanon masked with the person's token,
 `<OSOBA_1:nazwisko:celownik>`, is the person's; one with a token of its own, as polanon before 0.5.0
 masked every one, is the person's too unless another person of the same conversation or of the
 knowledge base bears it. A surname another person bears is erased only in the texts that hold the
 person's token for it, never looked for everywhere. The export writes the masked texts with only
 this person's tokens restored, each in its case; erasure replaces each spelling and token with a
-marker, and in each original text also the form every one of the person's tokens there was restored to, "Janowi Kowalskiemu" for `<OSOBA_1:celownik>`. It drops the
-erased tokens from the fingerprints and deletes the vault rows, the knowledge base values and the
-stored uploads. The value travels in a POST body only, and the audit trail records a keyed
-fingerprint of it.
+marker, and in each original text also the form every one of the person's tokens there was restored
+to, "Janowi Kowalskiemu" for `<OSOBA_1:celownik>`. It drops the erased tokens from the fingerprints
+and deletes the vault rows, the knowledge base values and the stored uploads. The value travels in a
+POST body only, and the audit trail records a keyed fingerprint of it.
 
 ## Policies (admin panel, single row)
 - `hil_chat` / `hil_files`: `auto` (send, preview after) or `review` (approve mask before sending).

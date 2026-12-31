@@ -353,6 +353,14 @@ and before the tag against 0.5.0 from PyPI, in a fresh venv.
 - [x] `subjects._every_case` looks for the whole name in all seven cases, which replaced reading
       the cases from the masked texts, and `_erased_masked` erases a name masking let through from
       the columns stored in plaintext, the conversation's title among them.
+- [x] `subjects._spelling` matches a value as words of their own: "Jan Nowak" was found in "Jan
+      Nowakowski" and erased there. "_" and a hyphen end a word, as file names join them, but not a
+      hyphen before a capitalised word after a name written with spaces, "Jan Nowak-Kowalski".
+- Still matched too much: a double surname in capitals or joined, "JAN NOWAK-KOWALSKI" and
+  "Jan-Nowak-Kowalski.pdf", the second half of one for a surname alone, and a namesake.
+- Not matched: a name or an address run together with other text, "Jan Nowak2024" and
+  "CV_jan@example.com"; "Jan Nowak-Umowa.pdf", which reads as a double surname; a name polanon
+  cannot decline in another case, "John Smitha"; and a phone number after "48" without a plus.
 - Not erased, on purpose or for want of a way: a name on the policy's denylist or allowlist, which
   is a setting that masks it or leaves it readable; an account's user name; a surname alone in a
   text whose mapping expired; and the vectors of a passage computed before the erasure.

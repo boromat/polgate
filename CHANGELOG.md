@@ -45,6 +45,13 @@ The data subject requests and the knowledge base read the name as it is kept now
   it.** Every case of the whole name is looked for, with spaces, "_", "-" or a dot between its
   words, "CV_Janem_Wróblem.pdf", and an identifier in any grouping, "508 101 123 54". A vault entry
   that holds the name inside a longer value is found and deleted as well.
+- **A data subject request leaves alone a longer name or value that holds the one asked about.** A
+  request for Jan Nowak also found Jan Nowakowski's messages, files, titles and passages, exported
+  them and left "[dane usunięte / erased data]owski" in them. A value now ends where the word does:
+  "Jan Nowakowski", "Marianna Nowak" for Anna Nowak and the double surname in "Jan Nowak-Kowalski"
+  are other people, and a PESEL inside a longer number or an address inside
+  "anna.jan@example.com" is another value. Asked for by surname alone, a person is found in the
+  surname's cases, "Nowakiem" for Nowak.
 - **Erasing a person takes what masking let through out of the unencrypted columns.** With masking
   off, or where a name was missed, the text as sent, its passages, the file name and the
   conversation's title held the name as typed, and only the encrypted copy was erased.
