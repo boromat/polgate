@@ -12,7 +12,8 @@ it does not depend on the case a name stands in or the groups an identifier is w
 token that stood for such a value, in its conversation or in the knowledge base, is the person's
 too, and so is the surname written alone that polanon gave the person's token,
 ``<OSOBA_1:nazwisko:celownik>``, and every message or file whose original text holds one of the
-spellings found.
+spellings found. A name is looked for in every case it has and as a file name joins its words,
+"CV_Janem_Wróblem.pdf", in what is stored as typed and in masked text the masking let it into.
 
 :func:`export` writes what was found with only this person restored: other people stay tokens, so
 an answer to one person's request does not hand over everybody else in the same conversation.
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +60,14 @@ MIN_VALUE_CHARS = 3
 #: A spelling shorter than this counts only as a word of its own: the surname "Lis" is a person,
 #: and "Lista" is not, as the last check before sending reads it too.
 _WHOLE_WORD_BELOW = 4
+#: The cases polanon's restore declines a name into, as a token writes them.
+_CASES = ("mianownik", "dopełniacz", "celownik", "biernik", "narzędnik", "miejscownik", "wołacz")
+#: What stands between two words of a name: spaces, or what a file name has for them.
+_WORD_GAP = r"(?:[\s_\-]+|\.)"
+#: What may stand between two characters of an identifier, written in groups or in one run.
+_DIGIT_GAP = r"[\s.\-]?"
+#: A value with this many digits, more than half of it, is an identifier.
+_IDENTIFIER_DIGITS = 6
 
 
 @dataclass
@@ -66,6 +76,8 @@ class SubjectReport:
 
     #: conversation id -> token -> the value as that conversation wrote it.
     tokens: dict[int, dict[str, str]] = field(default_factory=dict)
+    #: Conversations whose title holds the person as written, which masking let through.
+    conversations: list[Conversation] = field(default_factory=list)
     vault_entries: list[VaultEntry] = field(default_factory=list)
     messages: list[Message] = field(default_factory=list)
     files: list[FileAsset] = field(default_factory=list)
@@ -88,6 +100,8 @@ class SubjectReport:
             or self.pending
             or self.knowledge_tokens
             or self.knowledge_chunks
+            or self.knowledge_documents
+            or self.conversations
         )
 
     def counts(self) -> dict[str, int]:
@@ -96,6 +110,7 @@ class SubjectReport:
             "conversations": len(
                 {m.conversation_id for m in self.messages}
                 | {f.conversation_id for f in self.files}
+                | {c.id for c in self.conversations}
                 | set(self.tokens)
             ),
             "messages": len(self.messages),
@@ -136,11 +151,13 @@ def find(session: Session, value: str) -> SubjectReport:
     ]
     report.knowledge_tokens = _matches(stable, value, knowledge)
     report.forms.update(report.knowledge_tokens.values())
-    _learn_written_cases(session, report)
-    _find_messages(session, report)
-    _find_files(session, report)
-    _find_pending(session, report)
-    _find_knowledge(session, report)
+    report.forms.update(_every_case(report.forms))
+    spelled = _any_of(report.forms)
+    _find_conversations(session, report, spelled)
+    _find_messages(session, report, spelled)
+    _find_files(session, report, spelled)
+    _find_pending(session, report, spelled)
+    _find_knowledge(session, report, spelled)
     return report
 
 
@@ -183,8 +200,25 @@ def _matches(stable: Pseudonyms, request: str, scope: list[tuple[str, str, str]]
             _same(stable, s, held, "PERSON") for s in others
         ):
             found[token] = held
+    # A value that holds the whole name among other words is the person's too: a file name masked
+    # as one value, "CV_Janem_Wróblem.pdf", would give the name back.
+    names = _every_case({request, *(held for token, held in people if token in found)})
+    if names:
+        whole = re.compile(rf"(?<![^\W_])(?:{_any_of(names).pattern})(?![^\W_])", re.IGNORECASE)
+        found.update({token: held for token, _, held in scope if whole.search(held)})
     found.update({token: held for token, _, held in scope if base_of(token) in found})
     return found
+
+
+def _every_case(forms: Iterable[str]) -> set[str]:
+    """Return the whole names among ``forms`` in every case polanon declines them into.
+
+    The vault and the knowledge base hold a name in the nominative, and a text stored as typed
+    may have it in any case. One word is left out: it may be another person's surname as well. A
+    name polanon cannot decline is given as it is.
+    """
+    names = {" ".join(form.split()) for form in forms if len(form.split()) > 1}
+    return {restored(f"<OSOBA_1:{case}>", {"<OSOBA_1>": name}) for name in names for case in _CASES}
 
 
 def _shared(
@@ -221,16 +255,61 @@ def _same(stable: Pseudonyms, request: str, held: str, entity_type: str) -> bool
         return False
 
 
-def _pattern(form: str) -> re.Pattern[str]:
-    """Match a spelling anywhere, or as a word of its own when it is short."""
-    escaped = re.escape(form)
-    if len(form) < _WHOLE_WORD_BELOW:
-        escaped = rf"(?<!\w){escaped}(?!\w)"
-    return re.compile(escaped, re.IGNORECASE)
+def _spelling(form: str) -> str:
+    """Return the regex of one spelling, however its words or its digits are set apart.
+
+    A spelling is matched anywhere, or as a word of its own when it is short. A letter with a
+    mark over it is matched as two characters as well, as macOS writes file names.
+    """
+    form = unicodedata.normalize("NFC", form)
+    characters = [c for c in form if c.isalnum()]
+    digits = sum(c.isdigit() for c in characters)
+    if digits >= _IDENTIFIER_DIGITS and 2 * digits > len(characters):
+        return _identifier(form)
+    escaped = _WORD_GAP.join("".join(map(_character, word)) for word in form.split())
+    return rf"(?<!\w){escaped}(?!\w)" if len(form) < _WHOLE_WORD_BELOW else escaped
 
 
-def _holds(text: str, forms: Iterable[str]) -> bool:
-    return any(_pattern(form).search(text) for form in forms)
+def _identifier(form: str) -> str:
+    """Match an identifier in any grouping: as written, "I C 1234/24", in one run or in others."""
+    pattern, between = "", ""
+    for character in form:
+        if not character.isalnum():
+            between += re.escape(character)
+            continue
+        if not pattern:
+            pattern = f"(?:{between})?"
+        else:
+            pattern += f"(?:{between}|{_DIGIT_GAP})" if between else _DIGIT_GAP
+        pattern += character
+        between = ""
+    return f"{pattern}(?:{between})?"
+
+
+def _character(character: str) -> str:
+    apart = unicodedata.normalize("NFD", character)
+    if apart == character:
+        return re.escape(character)
+    return f"(?:{re.escape(character)}|{re.escape(apart)})"
+
+
+def _any_of(forms: Iterable[str]) -> re.Pattern[str]:
+    """Return a pattern of all the spellings, the longest tried first."""
+    longest_first = sorted((form for form in forms if form.strip()), key=len, reverse=True)
+    return re.compile("|".join(map(_spelling, longest_first)), re.IGNORECASE)
+
+
+def _holds_plain(text: str, spelled: re.Pattern[str]) -> bool:
+    """Whether a masked text holds a spelling outside its tokens, which masking let through."""
+    return any(spelled.search(part) for part in _split(text)[0])
+
+
+def _split(masked: str) -> tuple[list[str], list[re.Match[str]]]:
+    """Return a masked text's parts between its tokens, one more than the tokens, and the tokens."""
+    matches = list(WRITTEN_TOKEN_RE.finditer(masked))
+    ends = [0, *(match.end() for match in matches)]
+    starts = [*(match.start() for match in matches), len(masked)]
+    return [masked[end:start] for end, start in zip(ends, starts, strict=True)], matches
 
 
 def _tokens_of(text: str) -> set[str]:
@@ -242,68 +321,67 @@ def _tokens_of(text: str) -> set[str]:
     }
 
 
-def _learn_written_cases(session: Session, report: SubjectReport) -> None:
-    """Add every case the person's whole name was written in to the spellings looked for.
-
-    polanon keeps a name first met in another case in the nominative: "Piotrem Wiśniewskim" is
-    ``<OSOBA_1:narzędnik>`` and the mapping holds "Piotr Wiśniewski". The masked texts tell the
-    case, and the spelling finds what has no token to go by: a queued message, and a text whose
-    mapping expired. A surname alone is left out, since another person may bear it.
-    """
-    texts = [
-        *session.exec(select(Message.conversation_id, Message.content_sent)).all(),
-        *session.exec(select(FileAsset.conversation_id, FileAsset.text_sent)).all(),
+def _find_conversations(session: Session, report: SubjectReport, spelled: re.Pattern[str]) -> None:
+    report.conversations = [
+        conversation
+        for conversation in session.exec(select(Conversation).order_by(col(Conversation.id))).all()
+        if _holds_plain(conversation.title, spelled)
     ]
-    for conversation_id, masked in texts:
-        own = report.tokens.get(conversation_id, {})
-        report.forms.update(
-            restored(match.group(0), own)
-            for match in WRITTEN_TOKEN_RE.finditer(masked)
-            if match["part"] is None and " " in own.get(base_token(match), "")
-        )
 
 
-def _find_messages(session: Session, report: SubjectReport) -> None:
+def _find_messages(session: Session, report: SubjectReport, spelled: re.Pattern[str]) -> None:
     for message in session.exec(select(Message).order_by(col(Message.id))).all():
         tokens = report.tokens.get(message.conversation_id, {})
-        if _tokens_of(message.content_sent) & tokens.keys() or _holds(
-            vault.decrypt(message.content_original_enc), report.forms
+        if _tokens_of(message.content_sent) & tokens.keys() or spelled.search(
+            vault.decrypt(message.content_original_enc)
         ):
             report.messages.append(message)
 
 
-def _find_files(session: Session, report: SubjectReport) -> None:
+def _find_files(session: Session, report: SubjectReport, spelled: re.Pattern[str]) -> None:
     for asset in session.exec(select(FileAsset).order_by(col(FileAsset.id))).all():
         tokens = report.tokens.get(asset.conversation_id, {})
         originals = [
             vault.decrypt(text) for text in (asset.text_original_enc, asset.filename_enc) if text
         ]
-        if _tokens_of(asset.text_sent) & tokens.keys() or any(
-            _holds(text, report.forms) for text in originals
+        # A rejected file keeps its masked name alone.
+        if (
+            (_tokens_of(asset.text_sent) | _tokens_of(asset.filename)) & tokens.keys()
+            or _holds_plain(asset.filename, spelled)
+            or any(spelled.search(text) for text in originals)
         ):
             report.files.append(asset)
 
 
-def _find_pending(session: Session, report: SubjectReport) -> None:
+def _find_pending(session: Session, report: SubjectReport, spelled: re.Pattern[str]) -> None:
     for turn in session.exec(select(PendingTurn)).all():
-        if _holds(vault.decrypt(turn.text_enc), report.forms):
+        typed = [vault.decrypt(text) for text in (turn.text_enc, turn.extra_terms_enc) if text]
+        if any(spelled.search(text) for text in typed):
             report.pending.append(turn)
 
 
-def _find_knowledge(session: Session, report: SubjectReport) -> None:
-    if not report.knowledge_tokens:
-        return
-    documents: dict[int, KnowledgeDocument] = {}
+def _find_knowledge(session: Session, report: SubjectReport, spelled: re.Pattern[str]) -> None:
+    """Find the passages and the documents of the knowledge base that hold the person.
+
+    A title is read as it was typed as well: an erasure before this one may have taken its token
+    and left the name in the original.
+    """
+    own = report.knowledge_tokens.keys()
+    named: set[int] = set()
     for chunk in session.exec(select(KnowledgeChunk).order_by(col(KnowledgeChunk.id))).all():
-        if _tokens_of(chunk.text_sent) & report.knowledge_tokens.keys():
+        if _tokens_of(chunk.text_sent) & own or _holds_plain(chunk.text_sent, spelled):
             report.knowledge_chunks.append(chunk)
-            document = session.get(KnowledgeDocument, chunk.document_id)
-            if document is not None and document.id is not None:
-                documents[document.id] = document
-    for document in session.exec(select(KnowledgeDocument)).all():
-        if document.id is not None and _tokens_of(document.title) & report.knowledge_tokens.keys():
-            documents[document.id] = document
-    report.knowledge_documents = list(documents.values())
+            named.add(chunk.document_id)
+    report.knowledge_documents = [
+        document
+        for document in session.exec(
+            select(KnowledgeDocument).order_by(col(KnowledgeDocument.id))
+        ).all()
+        if document.id in named
+        or _tokens_of(document.title) & own
+        or _holds_plain(document.title, spelled)
+        or (document.title_enc and spelled.search(vault.decrypt(document.title_enc)))
+    ]
 
 
 def export(session: Session, report: SubjectReport) -> str:
@@ -341,8 +419,13 @@ def export(session: Session, report: SubjectReport) -> str:
             messages.append(item)
     for asset in report.files:
         text, by_token = _written_out(asset.text_sent, report.tokens, asset.conversation_id)
+        name, name_by_token = _written_out(asset.filename, report.tokens, asset.conversation_id)
+        if not name_by_token and asset.filename_enc:
+            typed_name = vault.decrypt(asset.filename_enc)
+            name = typed_name if _any_of(report.forms).search(typed_name) else name
         file_item: dict[str, object] = {
             "id": asset.id,
+            "filename": name,
             "created_at": asset.created_at.isoformat(),
             "text": text if by_token else vault.decrypt(asset.text_original_enc),
             "as_typed": not by_token,
@@ -359,16 +442,30 @@ def export(session: Session, report: SubjectReport) -> str:
         for chunk in report.knowledge_chunks
         if not chunk.embedding_model
     ]
+    titles = [
+        {"document_id": document.id, "title": _title_written_out(document, report)}
+        for document in report.knowledge_documents
+    ]
     return json.dumps(
         {
             "generated_at": utcnow().isoformat(),
             "counts": report.counts(),
             "conversations": list(conversations.values()),
+            "knowledge_documents": titles,
             "knowledge_base": passages,
         },
         ensure_ascii=False,
         indent=2,
     )
+
+
+def _title_written_out(document: KnowledgeDocument, report: SubjectReport) -> str:
+    """Return a document's title with only the person restored, or as typed if only that has it."""
+    if document.title_enc and not _tokens_of(document.title) & report.knowledge_tokens.keys():
+        typed = vault.decrypt(document.title_enc)
+        if _any_of(report.forms).search(typed):
+            return typed
+    return _replace_tokens(document.title, report.knowledge_tokens)
 
 
 def _written_out(
@@ -410,10 +507,14 @@ def erase(session: Session, report: SubjectReport) -> dict[str, int]:
         conversation_id: dict.fromkeys(tokens, ERASED)
         for conversation_id, tokens in report.tokens.items()
     }
+    spelled = _any_of(report.forms)
+    for conversation in report.conversations:
+        conversation.title = _erased_masked(conversation.title, {}, spelled)
+        session.add(conversation)
     for message in report.messages:
         own = erased_tokens.get(message.conversation_id, {})
         forms = _forms_in(report, message.conversation_id, message.content_sent)
-        message.content_sent = _replace_tokens(message.content_sent, own)
+        message.content_sent = _erased_masked(message.content_sent, own, _any_of(forms))
         message.content_original_enc = _erased(message.content_original_enc, forms)
         message.token_fingerprints = _without(message.token_fingerprints, own)
         session.add(message)
@@ -434,13 +535,20 @@ def _erase_files(
     for asset in report.files:
         own = erased_tokens.get(asset.conversation_id, {})
         forms = _forms_in(report, asset.conversation_id, asset.text_sent)
-        asset.text_sent = _replace_tokens(asset.text_sent, own)
-        asset.filename = _replace_tokens(asset.filename, own)
+        spelled = _any_of(forms)
+        masked = asset.filename
+        asset.filename = _erased_masked(masked, own, spelled)
+        if asset.filename_enc:
+            asset.filename_enc, asset.filename = _erased_name(
+                asset.filename_enc, masked, own, forms
+            )
+        if asset.text_original_enc:
+            asset.text_original_enc = _erased(asset.text_original_enc, forms)
+        # The masked text, and so its first passage, begins with the masked file name.
+        text = asset.text_sent.removeprefix(masked)
+        name = asset.filename if text != asset.text_sent else ""
+        asset.text_sent = name + _erased_masked(text, own, spelled)
         asset.token_fingerprints = _without(asset.token_fingerprints, own)
-        for column in ("text_original_enc", "filename_enc"):
-            encrypted = getattr(asset, column)
-            if encrypted:
-                setattr(asset, column, _erased(encrypted, forms))
         if asset.storage_path:
             # The bytes as uploaded hold the person and cannot be edited in place.
             Path(asset.storage_path).unlink(missing_ok=True)
@@ -450,22 +558,26 @@ def _erase_files(
         for chunk in session.exec(
             select(AttachmentChunk).where(col(AttachmentChunk.file_id) == asset.id)
         ).all():
-            chunk.text_sent = _replace_tokens(chunk.text_sent, own)
+            text = chunk.text_sent.removeprefix(masked)
+            name = asset.filename if text != chunk.text_sent else ""
+            chunk.text_sent = name + _erased_masked(text, own, spelled)
             session.add(chunk)
     return deleted
 
 
 def _erase_knowledge(session: Session, report: SubjectReport) -> None:
-    if not report.knowledge_tokens:
-        return
     erased = dict.fromkeys(report.knowledge_tokens, ERASED)
+    spelled = _any_of(report.forms)
     for chunk in report.knowledge_chunks:
-        chunk.text_sent = _replace_tokens(chunk.text_sent, erased)
+        chunk.text_sent = _erased_masked(chunk.text_sent, erased, spelled)
         session.add(chunk)
     for document in report.knowledge_documents:
-        document.title = _replace_tokens(document.title, erased)
         if document.title_enc:
-            document.title_enc = _erased(document.title_enc, report.forms)
+            document.title_enc, document.title = _erased_name(
+                document.title_enc, document.title, erased, report.forms
+            )
+        else:
+            document.title = _erased_masked(document.title, erased, spelled)
         session.add(document)
     tokens = list(report.knowledge_tokens)
     session.exec(delete(KnowledgeTokenUse).where(col(KnowledgeTokenUse.token).in_(tokens)))
@@ -492,10 +604,88 @@ def _forms_in(report: SubjectReport, conversation_id: int, masked: str) -> set[s
 
 def _erased(encrypted: str, forms: Iterable[str]) -> str:
     """Decrypt, replace every spelling of the person, longest first, and encrypt again."""
-    text = vault.decrypt(encrypted)
-    for form in sorted(forms, key=len, reverse=True):
-        text = _pattern(form).sub(ERASED, text)
-    return vault.encrypt(text)
+    return vault.encrypt(_any_of(forms).sub(ERASED, vault.decrypt(encrypted)))
+
+
+def _erased_masked(masked: str, erased: Mapping[str, str], spelled: re.Pattern[str]) -> str:
+    """Replace the person's tokens in a masked text, and every spelling masking let through."""
+    parts, matches = _split(masked)
+    texts = [spelled.sub(ERASED, part) for part in parts]
+    tokens = [_replace_tokens(match.group(0), erased) for match in matches]
+    return texts[0] + "".join(t + text for t, text in zip(tokens, texts[1:], strict=True))
+
+
+def _erased_name(
+    encrypted: str, masked: str, erased: Mapping[str, str], forms: Iterable[str]
+) -> tuple[str, str]:
+    """Erase the person from the name a file was uploaded under and from the same name masked.
+
+    What stood under each of the person's tokens goes whatever its spelling, "Wróblem" alone among
+    them, which no list of spellings has. So does a name masked in part, "_Wróblem" beside the
+    token of "Janem", from both. Where the masked name does not tell what stood under a token, as
+    between two side by side, the masked name takes the place of the original.
+
+    Returns:
+        The original, encrypted again, and the masked name.
+    """
+    original = vault.decrypt(encrypted)
+    spelled = _any_of(forms)
+    parts, matches = _split(masked)
+    own = [match.group(0) in erased or base_token(match) in erased for match in matches]
+    under = _under_tokens(original, parts) if matches else None
+    if under is None:
+        cleaned = _erased_masked(masked, erased, spelled)
+        return vault.encrypt(cleaned if any(own) else spelled.sub(ERASED, original)), cleaned
+    spans = [match.span() for match in spelled.finditer(original)]
+    spans += [span for span, is_own in zip(under, own, strict=True) if is_own]
+    tokens = [(span, match.group(0)) for span, match in zip(under, matches, strict=True)]
+    return vault.encrypt(_cut(original, spans, [])), _cut(original, spans, tokens)
+
+
+def _cut(
+    original: str, spans: list[tuple[int, int]], tokens: list[tuple[tuple[int, int], str]]
+) -> str:
+    """Write ``original`` with every span erased, and with a token over what no span touches."""
+    kept = [
+        (span, token)
+        for span, token in tokens
+        if not any(start < span[1] and span[0] < end for start, end in spans)
+    ]
+    written, at = "", 0
+    for (start, end), text in sorted([*((span, ERASED) for span in spans), *kept]):
+        if start >= at:
+            written += original[at:start] + text
+        at = max(at, end)
+    return written + original[at:]
+
+
+def _under_tokens(original: str, parts: list[str]) -> list[tuple[int, int]] | None:
+    """Return where in the original each token of its masked text stands, or None if not certain.
+
+    ``parts`` are the masked text's own words around its tokens. They are looked for from the left
+    and from the right, and only one way to place them is an answer.
+    """
+    first, *middle, last = parts
+    if not original.startswith(first) or not original.endswith(last):
+        return None
+    begin, end = len(first), len(original) - len(last)
+    leftmost, at = [], begin
+    for part in middle:
+        at = original.find(part, at + 1, end)
+        if at < 0:
+            return None
+        leftmost.append(at)
+        at += len(part)
+    if at >= end:
+        return None
+    rightmost, at = [], end
+    for part in reversed(middle):
+        at = original.rfind(part, begin, at - 1)
+        rightmost.append(at)
+    if leftmost != rightmost[::-1]:
+        return None
+    starts = [begin, *(at + len(part) for at, part in zip(leftmost, middle, strict=True))]
+    return list(zip(starts, [*leftmost, end], strict=True))
 
 
 def _without(recorded: str, tokens: Mapping[str, str]) -> str:

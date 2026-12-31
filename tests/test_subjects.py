@@ -1,6 +1,7 @@
 """Data subject requests: one person found in every shape the hub keeps, exported, erased."""
 
 import json
+import re
 
 import httpx
 import pytest
@@ -646,3 +647,321 @@ def test_a_case_written_in_a_file_finds_the_queued_message_too(db_session, peopl
     db_session.commit()
 
     assert len(subjects.find(db_session, "Piotr Wiśniewski").pending) == 1
+
+
+def _named_document(session, admin_id, filename, text="Wnioski zatwierdza kierownik działu."):
+    from polgate.knowledge import index
+
+    anonymizer = Anonymizer([RegexGuard(), PersonNameGuard()], enabled=set(ENTITY_TYPES))
+    return index.ingest(
+        session,
+        anonymizer,
+        get_settings(),
+        user_id=admin_id,
+        filename=filename,
+        text=text,
+        mime_type="text/plain",
+        size_bytes=60,
+    ).document
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "regulamin Janem Wróblem.txt",
+        "regulamin Jana Wróbla.txt",
+        "regulamin Jan-Wróbel.txt",
+        "regulamin_Janowi_Wróblowi.txt",
+        "regulamin Janem Wro\u0301blem.txt",
+        "regulamin JANEM WRÓBLEM.txt",
+    ],
+)
+def test_a_document_title_is_found_exported_and_erased_in_every_case(db_session, people, filename):
+    """The base holds the nominative and its tokens carry no case: the title kept the name."""
+    worker, _, _ = people
+    document = _named_document(db_session, worker.id, filename)
+
+    report = subjects.find(db_session, "Jan Wróbel")
+    exported = json.loads(subjects.export(db_session, report))
+    subjects.erase(db_session, report)
+
+    assert report.counts()["knowledge_documents"] == 1
+    assert [item["document_id"] for item in exported["knowledge_documents"]] == [document.id]
+    db_session.refresh(document)
+    for title in (document.title, vault.decrypt(document.title_enc)):
+        assert ERASED in title
+        assert not re.search(r"jan|wr[oó]", title, re.IGNORECASE)
+    assert subjects.find(db_session, "Jan Wróbel").found is False
+
+
+def test_a_title_an_earlier_erasure_left_is_found_again(db_session, people):
+    """Its token was erased, the original title was not: no token leads to it any more."""
+    from polgate.models import KnowledgeDocument
+
+    worker, _, _ = people
+    document = KnowledgeDocument(
+        user_id=worker.id,
+        title=f"regulamin {ERASED}.txt",
+        title_enc=vault.encrypt("regulamin Janem Wróblem.txt"),
+    )
+    db_session.add(document)
+    db_session.commit()
+
+    report = subjects.find(db_session, "Jan Wróbel")
+    assert report.found
+    exported = json.loads(subjects.export(db_session, report))
+    assert exported["knowledge_documents"][0]["title"] == "regulamin Janem Wróblem.txt"
+    subjects.erase(db_session, report)
+
+    db_session.refresh(document)
+    assert vault.decrypt(document.title_enc) == f"regulamin {ERASED}.txt"
+
+
+def test_a_surname_alone_in_a_title_goes_with_its_token(db_session, people):
+    """No list of spellings has "Wróblem" alone; what stood under the token does."""
+    worker, _, _ = people
+    document = _named_document(
+        db_session, worker.id, "regulamin z Wróblem.txt", "Urlopy zatwierdza Jan Wróbel."
+    )
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Wróbel"))
+
+    db_session.refresh(document)
+    assert vault.decrypt(document.title_enc) == f"regulamin z {ERASED}.txt"
+
+
+def test_another_person_in_a_title_stays(db_session, people):
+    worker, _, _ = people
+    document = _named_document(db_session, worker.id, "umowa Janem Wróblem i Anną Nowak.txt")
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Wróbel"))
+
+    db_session.refresh(document)
+    assert vault.decrypt(document.title_enc) == f"umowa {ERASED} i Anną Nowak.txt"
+
+
+@pytest.mark.parametrize(
+    ("original", "parts", "expected"),
+    [
+        ("CV Jan Wróbel.pdf", ["CV ", ".pdf"], ["Jan Wróbel"]),
+        ("a X i Y.txt", ["a ", " i ", ".txt"], ["X", "Y"]),
+        ("Jan Wróbel Anna Nowak", ["", " ", ""], None),
+        ("XY", ["", "", ""], ["X", "Y"]),
+        ("XYZ", ["", "", ""], None),
+        ("CV.pdf", ["CV", ".pdf"], None),
+        ("list.txt", ["CV ", ".pdf"], None),
+        ("a X.txt", ["a ", " i ", ".txt"], None),
+        ("a X i .txt", ["a ", " i ", ".txt"], None),
+    ],
+)
+def test_what_a_token_stands_for_is_read_only_where_it_is_certain(original, parts, expected):
+    spans = subjects._under_tokens(original, parts)
+    assert (spans and [original[start:end] for start, end in spans]) == expected
+
+
+def test_a_name_beside_another_token_leaves_the_masked_name(db_session, people):
+    """Which words were whose cannot be told, so none of the original is kept."""
+    masked = "<OSOBA_1> <OSOBA_2>.txt"
+    encrypted = vault.encrypt("Jan Wróbel Anna Nowak.txt")
+
+    left, title = subjects._erased_name(encrypted, masked, {"<OSOBA_1>": ERASED}, {"Jan Wróbel"})
+
+    assert vault.decrypt(left) == title == f"{ERASED} <OSOBA_2>.txt"
+
+
+def test_a_file_name_masked_in_part_is_erased_from_the_masked_text_too(db_session, people):
+    """The rules alone mask "Janem" in "CV_Janem_Wróblem.txt" and leave the surname beside it."""
+    from polgate.models import AttachmentChunk
+
+    worker, first, _ = people
+    masked = "CV_<OSOBA_1>_Wróblem i <OSOBA_2>.txt"
+    asset = FileAsset(
+        conversation_id=first.id,
+        user_id=worker.id,
+        filename=masked,
+        filename_enc=vault.encrypt("CV_Janem_Wróblem i Anną Nowak.txt"),
+        mime_type="text/plain",
+        size_bytes=20,
+        storage_path="",
+        text_original_enc=vault.encrypt("Doświadczenie: 5 lat"),
+        text_sent=f"{masked}\n\nDoświadczenie: 5 lat",
+        status=FileStatus.APPROVED,
+    )
+    db_session.add(asset)
+    vault.save_mapping(
+        db_session, first.id, {"<OSOBA_1>": "Janem", "<OSOBA_2>": "Anna Nowak"}, {}, None
+    )
+    db_session.commit()
+    chunk = AttachmentChunk(
+        file_id=asset.id,
+        conversation_id=first.id,
+        position=0,
+        text_sent=masked,
+        vector=b"",
+        embedding_model="test",
+    )
+    db_session.add(chunk)
+    db_session.commit()
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Wróbel"))
+
+    db_session.refresh(asset)
+    db_session.refresh(chunk)
+    name = f"CV_{ERASED} i <OSOBA_2>.txt"
+    assert (asset.filename, chunk.text_sent) == (name, name)
+    assert asset.text_sent == f"{name}\n\nDoświadczenie: 5 lat"
+    assert vault.decrypt(asset.filename_enc) == f"CV_{ERASED} i Anną Nowak.txt"
+
+
+@pytest.mark.parametrize("value", ["CV_Janem_Wróblem.pdf", "CV-Jan-Wróbel.pdf"])
+def test_a_file_name_masked_as_one_value_is_erased_with_its_vault_row(db_session, people, value):
+    """The language model reads a file name joined with "_" as one name, extension and all."""
+    worker, first, _ = people
+    asset = FileAsset(
+        conversation_id=first.id,
+        user_id=worker.id,
+        filename="<OSOBA_1>",
+        filename_enc=vault.encrypt(value),
+        mime_type="application/pdf",
+        size_bytes=20,
+        storage_path="",
+        text_original_enc=vault.encrypt("Doświadczenie: 5 lat"),
+        text_sent="<OSOBA_1>\nDoświadczenie: 5 lat",
+        status=FileStatus.APPROVED,
+    )
+    db_session.add(asset)
+    vault.save_mapping(db_session, first.id, {"<OSOBA_1>": value}, {"<OSOBA_1>": "PERSON"}, None)
+    db_session.commit()
+
+    report = subjects.find(db_session, "Jan Wróbel")
+    (item,) = json.loads(subjects.export(db_session, report))["conversations"][0]["files"]
+    subjects.erase(db_session, report)
+
+    assert item["filename"] == value
+    db_session.refresh(asset)
+    assert asset.filename == ERASED
+    assert "Wr" not in vault.decrypt(asset.filename_enc)
+    assert db_session.exec(select(VaultEntry)).all() == []
+
+
+def test_a_name_that_left_in_the_clear_is_erased_from_the_masked_columns(db_session, people):
+    """With masking off, what was sent and the title are the text as typed, stored unencrypted."""
+    from polgate.models import AttachmentChunk
+
+    worker, first, second = people
+    typed = "Umowa z Janem Wróblem, a kopia dla <OSOBA_1>."
+    first.title = "Umowa z Janem Wróblem"
+    asset = FileAsset(
+        conversation_id=first.id,
+        user_id=worker.id,
+        filename="umowa Janem Wróblem.txt",
+        mime_type="text/plain",
+        size_bytes=20,
+        storage_path="",
+        text_original_enc=vault.encrypt(typed),
+        text_sent=typed,
+        status=FileStatus.APPROVED,
+    )
+    message = Message(
+        conversation_id=first.id,
+        role=MessageRole.USER,
+        content_original_enc=vault.encrypt(typed),
+        content_sent=typed,
+    )
+    second.title = "Anna Nowak pyta o urlop"
+    db_session.add_all([first, second, asset, message])
+    db_session.commit()
+    chunk = AttachmentChunk(
+        file_id=asset.id,
+        conversation_id=first.id,
+        position=0,
+        text_sent=typed,
+        vector=b"",
+        embedding_model="test",
+    )
+    db_session.add(chunk)
+    db_session.commit()
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Wróbel"))
+
+    for row in (first, second, asset, message, chunk):
+        db_session.refresh(row)
+    erased = f"Umowa z {ERASED}, a kopia dla <OSOBA_1>."
+    assert (message.content_sent, asset.text_sent, chunk.text_sent) == (erased, erased, erased)
+    assert first.title == f"Umowa z {ERASED}"
+    assert asset.filename == f"umowa {ERASED}.txt"
+    assert second.title == "Anna Nowak pyta o urlop"
+
+
+def test_a_passage_the_masking_let_a_name_into_is_found_and_erased(db_session, people):
+    from polgate.models import KnowledgeChunk
+
+    worker, _, _ = people
+    document = _named_document(db_session, worker.id, "regulamin.txt")
+    chunk = KnowledgeChunk(
+        document_id=document.id, position=9, text_sent="Zgody: Jan-Wróbel, <OSOBA_123456789012>."
+    )
+    db_session.add(chunk)
+    db_session.commit()
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Wróbel"))
+
+    db_session.refresh(chunk)
+    assert chunk.text_sent == f"Zgody: {ERASED}, <OSOBA_123456789012>."
+
+
+def test_a_rejected_file_is_found_by_its_masked_name(db_session, people):
+    """Rejecting a file removes its text and its original name; the masked name stays."""
+    worker, first, _ = people
+    asset = FileAsset(
+        conversation_id=first.id,
+        user_id=worker.id,
+        filename="CV <OSOBA_1>.pdf",
+        mime_type="application/pdf",
+        size_bytes=20,
+        storage_path="",
+        status=FileStatus.REJECTED,
+    )
+    db_session.add(asset)
+    vault.save_mapping(db_session, first.id, {"<OSOBA_1>": "Jan Wróbel"}, {}, None)
+    db_session.commit()
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Wróbel"))
+
+    db_session.refresh(asset)
+    assert asset.filename == f"CV {ERASED}.pdf"
+
+
+@pytest.mark.parametrize(
+    ("text", "terms"),
+    [("Spotkanie z Janem Wróblem", ""), ("Spotkanie o ósmej", "Janem Wróblem")],
+)
+def test_a_queued_message_is_found_by_a_case_written_nowhere_else(db_session, people, text, terms):
+    from polgate.models import PendingTurn
+
+    worker, first, _ = people
+    db_session.add(
+        PendingTurn(
+            conversation_id=first.id,
+            user_id=worker.id,
+            text_enc=vault.encrypt(text),
+            extra_terms_enc=vault.encrypt(terms) if terms else "",
+        )
+    )
+    db_session.commit()
+
+    subjects.erase(db_session, subjects.find(db_session, "Jan Wróbel"))
+
+    assert db_session.exec(select(PendingTurn)).all() == []
+
+
+@pytest.mark.parametrize(
+    ("form", "text"),
+    [
+        (PESEL, "PESEL 508 101 123 54 do akt"),
+        ("508-101-123-54", f"PESEL {PESEL} do akt"),
+        ("I C 1234/24", "PESEL I C 1234/24 do akt"),
+    ],
+)
+def test_an_identifier_is_matched_however_it_is_grouped(form, text):
+    assert subjects._any_of({form}).sub(ERASED, text) == f"PESEL {ERASED} do akt"

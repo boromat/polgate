@@ -135,8 +135,10 @@ Keep model changes additive and no installation needs a migration step.
 knowledge base value that is the requested value however spelled, by polanon's stable token,
 which ignores the case a name stands in; every token that stood for one; and every message, file
 or queued message whose original text holds a spelling found. The mapping keeps a name in the
-nominative, so the cases it was written in are read from the masked texts, "Piotrem Wiśniewskim"
-from `<OSOBA_1:narzędnik>`. A surname written alone that polanon masked with the person's token,
+nominative, so a whole name is looked for in every case, "Piotrem Wiśniewskim" too, and joined as
+file names join it. In a file name or a title, what stood under the person's token is erased
+whatever its spelling; in the columns stored in plaintext, a name that masking let through is
+erased as well. A surname written alone that polanon masked with the person's token,
 `<OSOBA_1:nazwisko:celownik>`, is the person's; one with a token of its own, as polanon before 0.5.0
 masked every one, is the person's too unless another person of the same conversation or of the
 knowledge base bears it. A surname another person bears is erased only in the texts that hold the

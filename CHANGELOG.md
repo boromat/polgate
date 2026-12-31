@@ -35,8 +35,20 @@ The data subject requests and the knowledge base read the name as it is kept now
 
 - **A data subject request finds the cases a name was written in.** With the nominative in the
   vault, a request for Piotr Wiśniewski no longer found a queued message with "Piotrem Wiśniewskim",
-  nor a message whose mapping had expired, so an erasure left both. The cases are now read from the
-  masked texts that hold the person's token.
+  nor a message whose mapping had expired, so an erasure left both.
+- **Erasing a person takes their name out of file names and titles, in every case.** The title of a
+  knowledge base document, "regulamin Janem Wróblem.txt", kept the name in its encrypted original:
+  the base holds the nominative, so no spelling searched for matched. What stood under the
+  person's token now goes whatever its spelling, for documents and attachments alike, and a title
+  that an earlier erasure left is found again: repeat the request to erase it.
+- **A data subject request finds a name in cases no stored text had, and joined as file names join
+  it.** Every case of the whole name is looked for, with spaces, "_", "-" or a dot between its
+  words, "CV_Janem_Wróblem.pdf", and an identifier in any grouping, "508 101 123 54". A vault entry
+  that holds the name inside a longer value is found and deleted as well.
+- **Erasing a person takes what masking let through out of the unencrypted columns.** With masking
+  off, or where a name was missed, the text as sent, its passages, the file name and the
+  conversation's title held the name as typed, and only the encrypted copy was erased.
+- **The export lists the knowledge base documents with their titles, and each file's name.**
 - **The export writes a name in the case the text had.** Restored as the vault holds it, a message
   read "Umowa zawarta z Piotr Wiśniewski".
 - **A person named in the chat and in the knowledge base is one token to the model in every case.**
