@@ -6,6 +6,46 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+The hub requires polanon 0.7.0, which keeps a person first named in another case in the nominative:
+"zawarta z Piotrem Wiśniewskim" goes out as `zawarta z <OSOBA_1:narzędnik>`, and `<OSOBA_1>` alone
+in an answer comes back as "Piotr Wiśniewski". Mappings already in the vault restore as they did.
+The data subject requests and the knowledge base read the name as it is kept now.
+
+### Added
+
+- **The admin pages name the four types polanon 0.6.0 adds**: numbers of contracts and policies, of
+  customers, patients and members, of other documents, and of invoices and orders, in Polish and
+  English. The first three are masked by default and are switched on in an existing policy too,
+  unless masking is off there.
+
+### Changed
+
+- **polanon 0.7.0 is the lower bound**, for the hub and for its `arbiter` extra. Besides the
+  nominative it masks more phone numbers and API keys, and leaves readable 127.0.0.1, the addresses
+  set aside for documentation, numbers that are all zeros and digits after a decimal point.
+- **The default policy leaves unmasked what polanon leaves unmasked by default**: dates, as before,
+  and the numbers of invoices and orders, `BUSINESS_DOCUMENT`, which a model asked about an invoice
+  needs. A hub 0.5.1 already running with polanon 0.6.0 or later switched that type on by itself;
+  it stays on until an administrator unticks it on the policy page.
+- **The leak evaluation expects a court case number to stay inside**, "I C 1234/24" in
+  `court-case`. With polanon 0.7.0, 0 of 132 values leak, 0 of 80 phrases are masked anyway and 65
+  of 65 answers come back exactly.
+
+### Fixed
+
+- **A data subject request finds the cases a name was written in.** With the nominative in the
+  vault, a request for Piotr Wiśniewski no longer found a queued message with "Piotrem Wiśniewskim",
+  nor a message whose mapping had expired, so an erasure left both. The cases are now read from the
+  masked texts that hold the person's token.
+- **The export writes a name in the case the text had.** Restored as the vault holds it, a message
+  read "Umowa zawarta z Piotr Wiśniewski".
+- **A person named in the chat and in the knowledge base is one token to the model in every case.**
+  "Janowi Kowalczykowi" in a second message went out as `<OSOBA_1:celownik>`, and the passage about
+  him as `<OSOBA_2>`. The passage now takes the token the message has.
+- **A policy that names only entity types polanon does not know no longer stops the hub.** polanon
+  raises for such a list since 0.6.0, on the policy page as well. It is read as before, as masking
+  switched off, and the pages say so.
+
 ## [0.5.1] - 2026-12-14
 
 The release to run with polanon 0.5.0, which a fresh install takes by itself and this image is

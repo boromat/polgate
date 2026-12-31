@@ -8,7 +8,7 @@ and rental files attached, a CV whose file name is the candidate's name, an e-ma
 signature, a surname in another case two messages later, a PESEL typed wrong, an English reply, a
 ticket and a CRM export pasted with their escapes written out, a template with a surname typed after
 a token's colon, logins written as first.last, and two conversations with no personal data at all.
-Each one lists the values that must not reach the provider (`must_not_leak`, 131 in all) and
+Each one lists the values that must not reach the provider (`must_not_leak`, 132 in all) and
 ordinary phrases that must reach it as written (`must_survive`, 80), such as "Lista płac" next to
 the surname Lis.
 
@@ -132,6 +132,13 @@ and it is on neither until the hub requires 0.5.0, since 0.4.6 to 0.4.8 send it 
 it goes on `must_not_leak`. With polanon 0.4.6 and with 0.5.0 alike, 0 of 131 values leak, 0 of 80
 phrases are masked anyway, no turn is refused and 65 of 65 answers come back exactly; 0.5.0 masks
 3 values off the list, the case number and the 2 that 0.4.6 masks too.
+
+On 31 December 2026 the hub requires polanon 0.7.0, and "I C 1234/24" is on `must_not_leak`: 0 of
+132 values leak, 0 of 80 phrases are masked anyway, no turn is refused, 65 of 65 answers come back
+exactly and 3 values are masked off the list. The first run masked three phrases that must reach
+the provider, the numbers of two invoices and an order: polanon 0.6.0 added `BUSINESS_DOCUMENT` for
+them and leaves it off by default, and the hub had switched it on. The hub's default policy now
+follows polanon's. The search in attachments still reaches 16 of 16 with the hub's ranking.
 
 Having found no leak in conversations its author wrote says little about conversations nobody has
 written yet. Each new miss belongs in `conversations.json`, and in `known_gaps.json` until polanon

@@ -45,7 +45,7 @@ def base_token(match: re.Match[str]) -> str:
 def base_of(key: str) -> str:
     """Return the token a key of a mapping belongs to, or the key itself when it is no token.
 
-    From polanon 0.5.0 a mapping holds a person's surname written alone under the person's token,
+    A mapping holds a person's surname written alone under the person's token,
     with ``nazwisko`` and the surname's case after it: ``<OSOBA_1:nazwisko:celownik>`` holds
     "Kowalskiemu", the surname of ``<OSOBA_1>``, "Jan Kowalski".
     """
@@ -56,8 +56,7 @@ def base_of(key: str) -> str:
 def entity_type_of(key: str) -> str:
     """Return the entity type a key of a mapping stands for, or ``UNKNOWN``.
 
-    polanon's ``entity_type_for_token`` reads a token without a colon, so before 0.5.0 it gives
-    ``UNKNOWN`` for a surname's key, ``<OSOBA_1:nazwisko:celownik>``, which holds a ``PERSON``.
+    A surname's key, ``<OSOBA_1:nazwisko:celownik>``, holds a ``PERSON``.
     """
     match = WRITTEN_TOKEN_RE.fullmatch(key)
     return "UNKNOWN" if match is None else LABEL_TO_ENTITY.get(match["label"], "UNKNOWN")

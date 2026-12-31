@@ -618,9 +618,8 @@ async def test_a_name_comes_back_in_the_case_the_model_asks_for(turn_setup):
     assert text == "Szanowny Panie Janie Kowalski, urlop Jana Kowalskiego przyjęty."
     assert "Kowalsk" not in json.dumps(captured[0], ensure_ascii=False)
     answer = session.exec(select(Message).where(Message.role == "assistant")).one()
-    assert json.loads(answer.token_fingerprints) == {
-        "<OSOBA_1>": vault.value_hash("Janowi Kowalskiemu")
-    }
+    # polanon keeps the nominative, whatever case the message named him in first.
+    assert json.loads(answer.token_fingerprints) == {"<OSOBA_1>": vault.value_hash("Jan Kowalski")}
     # The declined name is the person the message named, not one the model made up.
     assert events[-1].type == "done"
     assert events[-1].detail == ""
