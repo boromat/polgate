@@ -133,12 +133,13 @@ it goes on `must_not_leak`. With polanon 0.4.6 and with 0.5.0 alike, 0 of 131 va
 phrases are masked anyway, no turn is refused and 65 of 65 answers come back exactly; 0.5.0 masks
 3 values off the list, the case number and the 2 that 0.4.6 masks too.
 
-On 31 December 2026 the hub requires polanon 0.7.0, and "I C 1234/24" is on `must_not_leak`: 0 of
+On 31 December 2026 the hub requires polanon 0.7.1, and "I C 1234/24" is on `must_not_leak`: 0 of
 132 values leak, 0 of 80 phrases are masked anyway, no turn is refused, 65 of 65 answers come back
 exactly and 3 values are masked off the list. The first run masked three phrases that must reach
 the provider, the numbers of two invoices and an order: polanon 0.6.0 added `BUSINESS_DOCUMENT` for
 them and leaves it off by default, and the hub had switched it on. The hub's default policy now
 follows polanon's. The search in attachments still reaches 16 of 16 with the hub's ranking.
+polanon 0.7.0, measured the same day, gives the same numbers.
 
 Having found no leak in conversations its author wrote says little about conversations nobody has
 written yet. Each new miss belongs in `conversations.json`, and in `known_gaps.json` until polanon

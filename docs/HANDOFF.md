@@ -2,7 +2,7 @@
 
 Status: steps 1-12 are done and tested. The masking engine that steps 3-5 and 12 built lived here as
 `piianon/` and is now a library of its own, [polanon](https://github.com/boromat/polanon), which the
-hub installs from PyPI, now at 0.7.0 or later. Version 0.1.0 was released on 2026-11-03: the
+hub installs from PyPI, now at 0.7.1 or later. Version 0.1.0 was released on 2026-11-03: the
 repository is public and the image is on GitHub Container Registry. Version 0.2.0, dated
 2026-11-13, adds the search in long attachments, `start.bat` to run the hub on Windows and a leak
 evaluation that measures what reaches the provider, requires polanon 0.3.3, which fixed every leak
@@ -328,7 +328,7 @@ and before the tag against 0.5.0 from PyPI, in a fresh venv.
   against its person's row, so once that row expires before the surname's own, the token is
   replaced with the expired marker on replay although the surname's row could still restore it.
 
-### Unreleased: polanon 0.7.0
+### Unreleased: polanon 0.7.1
 - [x] polanon 0.7.0 as the lower bound. A person first named in another case is kept in the
       nominative: "Piotrem Wiśniewskim" goes out as `<OSOBA_1:narzędnik>` and the vault holds "Piotr
       Wiśniewski". Every reader of masked text took such a token already (`WRITTEN_TOKEN_RE`); three
@@ -356,6 +356,11 @@ and before the tag against 0.5.0 from PyPI, in a fresh venv.
 - [x] `subjects._spelling` matches a value as words of their own: "Jan Nowak" was found in "Jan
       Nowakowski" and erased there. "_" and a hyphen end a word, as file names join them, but not a
       hyphen before a capitalised word after a name written with spaces, "Jan Nowak-Kowalski".
+- [x] polanon 0.7.1 as the lower bound. `mask_known_values` finds a person's whole name in every
+      case, so a message sent while masking was off is replayed masked, "Piotrem Wiśniewskim" as
+      `<OSOBA_1:narzędnik>`; before, "Piotrem" stayed readable beside the surname's token.
+- Left readable in such a replayed text: the first name in a file name joined with "_",
+  "CV_Piotrem_Wiśniewskim.pdf", and a declined one polanon cannot decline, "Johnem Smithem".
 - Still matched too much: a double surname in capitals or joined, "JAN NOWAK-KOWALSKI" and
   "Jan-Nowak-Kowalski.pdf", the second half of one for a surname alone, and a namesake.
 - Not matched: a name or an address run together with other text, "Jan Nowak2024" and
