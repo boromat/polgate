@@ -763,6 +763,27 @@ async def test_a_word_masked_after_it_went_out_does_not_block_the_conversation(t
     assert stored.content_sent == first
 
 
+async def test_a_name_sent_with_masking_off_is_replayed_masked_in_every_case(turn_setup):
+    """The vault holds the nominative, and the first name of any other case stayed readable."""
+    session, conversation, user, _, policy = turn_setup
+    captured: list[dict] = []
+    first = "Umowa zawarta z Piotrem Wiśniewskim, aneks dla Piotra Wiśniewskiego."
+    unmasked = Anonymizer([], enabled=set())
+    await _collect(session, conversation, user, unmasked, policy, ["ok"], captured, text=first)
+    assert captured[-1]["messages"][-1]["content"] == first
+
+    masking = Anonymizer([PersonNameGuard()], enabled=set(ENTITY_TYPES))
+    question = "Kim jest Piotr Wiśniewski?"
+    events = await _collect(
+        session, conversation, user, masking, policy, ["ok"], captured, text=question
+    )
+
+    assert events[-1].type == "done"
+    replay = [message["content"] for message in captured[-1]["messages"]]
+    assert replay[1] == "Umowa zawarta z <OSOBA_1:narzędnik>, aneks dla <OSOBA_1:dopełniacz>."
+    assert replay[-1] == "Kim jest <OSOBA_1>?"
+
+
 async def test_history_sent_with_masking_off_is_masked_once_it_is_back_on(turn_setup):
     session, conversation, user, anonymizer, policy = turn_setup
     captured: list[dict] = []

@@ -6,7 +6,7 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-The hub requires polanon 0.7.0, which keeps a person first named in another case in the nominative:
+The hub requires polanon 0.7.1, which keeps a person first named in another case in the nominative:
 "zawarta z Piotrem Wiśniewskim" goes out as `zawarta z <OSOBA_1:narzędnik>`, and `<OSOBA_1>` alone
 in an answer comes back as "Piotr Wiśniewski". Mappings already in the vault restore as they did.
 The data subject requests and the knowledge base read the name as it is kept now.
@@ -20,7 +20,7 @@ The data subject requests and the knowledge base read the name as it is kept now
 
 ### Changed
 
-- **polanon 0.7.0 is the lower bound**, for the hub and for its `arbiter` extra. Besides the
+- **polanon 0.7.1 is the lower bound**, for the hub and for its `arbiter` extra. Besides the
   nominative it masks more phone numbers and API keys, and leaves readable 127.0.0.1, the addresses
   set aside for documentation, numbers that are all zeros and digits after a decimal point.
 - **The default policy leaves unmasked what polanon leaves unmasked by default**: dates, as before,
@@ -28,11 +28,15 @@ The data subject requests and the knowledge base read the name as it is kept now
   needs. A hub 0.5.1 already running with polanon 0.6.0 or later switched that type on by itself;
   it stays on until an administrator unticks it on the policy page.
 - **The leak evaluation expects a court case number to stay inside**, "I C 1234/24" in
-  `court-case`. With polanon 0.7.0, 0 of 132 values leak, 0 of 80 phrases are masked anyway and 65
+  `court-case`. With polanon 0.7.1, 0 of 132 values leak, 0 of 80 phrases are masked anyway and 65
   of 65 answers come back exactly.
 
 ### Fixed
 
+- **A name sent while masking was off is masked whole when the conversation is sent again.** Once
+  masking is on and the person has a token, an earlier "zawarta z Piotrem Wiśniewskim" goes out as
+  `zawarta z <OSOBA_1:narzędnik>`. Before polanon 0.7.1 the first name stayed readable beside
+  `<OSOBA_1:nazwisko:narzędnik>`.
 - **A data subject request finds the cases a name was written in.** With the nominative in the
   vault, a request for Piotr Wiśniewski no longer found a queued message with "Piotrem Wiśniewskim",
   nor a message whose mapping had expired, so an erasure left both.
