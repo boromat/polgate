@@ -123,3 +123,13 @@ def test_dates_are_left_alone_by_the_default_policy():
     from polgate.models import Policy
 
     assert "DATE" not in Policy().enabled_entities.split(",")
+
+
+def test_the_default_policy_masks_the_types_polanon_masks_by_default():
+    """Masked, an invoice's number would be missing from every answer about the invoice."""
+    from polanon import DEFAULT_ENABLED
+
+    from polgate.models import Policy
+
+    assert set(Policy().enabled_entities.split(",")) == DEFAULT_ENABLED
+    assert "BUSINESS_DOCUMENT" not in DEFAULT_ENABLED

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from polanon.allowlist import WELL_KNOWN_NAMES
-from polanon.policy import ENTITY_TYPES, enabled_entities
+from polanon.policy import ENTITY_TYPES
+from polanon.policy import enabled_entities as parse_entities
 from sqlmodel import Session, select
 
 from polgate import audit
@@ -59,6 +60,19 @@ NAMES_BEFORE_TRACKING = frozenset(
         "WooCommerce|WordPress|YouTube|Zapier|Zoom"
     ).split("|")
 )
+
+
+def enabled_entities(policy_csv: str) -> set[str]:
+    """Return the entity types a stored policy masks, the empty set when it names none polanon has.
+
+    polanon raises for a list that names only types it does not know. Raised here, that stopped
+    the chat and every admin page, the policy page that could put it right among them; the empty
+    set is masking switched off, which those pages say.
+    """
+    try:
+        return parse_entities(policy_csv)
+    except ValueError:
+        return set()
 
 
 def masking_is_off(policy: Policy) -> bool:

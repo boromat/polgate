@@ -22,6 +22,22 @@ def test_a_policy_with_no_entity_types_is_recognised():
     assert not masking_is_off(Policy(enabled_entities="PESEL"))
 
 
+def test_a_policy_naming_only_unknown_types_leaves_the_pages_open(admin_client):
+    """polanon raises for such a list, and the page where it could be corrected failed too."""
+    admin_client.get("/admin/policy")
+    with Session(get_engine()) as session:
+        policy = session.exec(select(Policy)).one()
+        policy.enabled_entities = "NIE_MA_TAKIEGO"
+        session.add(policy)
+        session.commit()
+
+    page = admin_client.get("/admin/policy")
+    assert page.status_code == 200
+    assert "Żaden typ danych" in page.text
+    admin_client.get("/chat")
+    assert "Bez maskowania" in admin_client.get(f"/chat/{_conversation_id()}").text
+
+
 def test_the_default_policy_masks_something():
     assert not masking_is_off(Policy())
 

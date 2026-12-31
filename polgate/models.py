@@ -12,6 +12,7 @@ hub keeps full history for the employee while the DB at rest never holds raw PII
 from datetime import UTC, datetime
 from enum import StrEnum
 
+from polanon import DEFAULT_ENABLED
 from polanon.allowlist import WELL_KNOWN_NAMES
 from polanon.policy import ENTITY_TYPES
 from polanon.types import JudgeFallback
@@ -273,9 +274,10 @@ class HilMode(StrEnum):
 #: that far ahead still fits a datetime; 999,999 days did not, and retention raised on every pass.
 MAX_TTL_DAYS = 36_500
 
-#: Entity types a new policy leaves unmasked. Dates are rarely identifying on their own and masking
-#: them degrades answers; an admin who handles birth dates can switch DATE on.
-OFF_BY_DEFAULT = frozenset({"DATE"})
+#: Entity types a new policy leaves unmasked, the ones polanon leaves off itself: dates, and the
+#: numbers of invoices and orders. They are rarely identifying on their own and masking them
+#: degrades answers; an admin can switch either on.
+OFF_BY_DEFAULT = frozenset(ENTITY_TYPES) - DEFAULT_ENABLED
 
 #: Entity types a new policy masks: every type the library knows except the ones above. Derived
 #: rather than listed, so a type added to `polanon.policy.ENTITY_TYPES` is on without a second edit

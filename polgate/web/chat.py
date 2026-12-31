@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse, Response
 from polanon import Allowlist, Anonymizer, DenylistGuard, JudgeError
-from polanon.policy import enabled_entities
 from sqlmodel import Session, col, desc, select
 from sse_starlette.sse import EventSourceResponse
 
@@ -29,7 +28,7 @@ from polgate.models import (
     PendingTurn,
     User,
 )
-from polgate.policy_loader import get_policy, masking_is_off
+from polgate.policy_loader import enabled_entities, get_policy, masking_is_off
 from polgate.rendering import markdown, redacted, redacted_plain, render
 from polgate.security import is_same_origin
 from polgate.vault import store as vault
