@@ -181,3 +181,31 @@ def test_the_types_polanon_0_5_adds_sit_in_groups_of_their_kind():
         ("entity_group.cases", ["CASE_NUMBER", "CASE_REFERENCE", "LAND_REGISTER", "PARCEL"]),
         ("entity_group.money", ["KSEF"]),
     ]
+
+
+#: The types polanon 0.6.0 adds; it masks the first three by default.
+ADDED_IN_POLANON_0_6 = [
+    "CONTRACT_NUMBER",
+    "CUSTOMER_NUMBER",
+    "DOCUMENT_NUMBER",
+    "BUSINESS_DOCUMENT",
+]
+
+
+@pytest.mark.parametrize("language", ["pl", "en"])
+def test_every_type_polanon_has_is_named_in_both_languages(language):
+    from polanon.policy import ENTITY_TYPES
+
+    from polgate.i18n import translator
+
+    t = translator(language)
+    names = [t(rendering.ENTITY_LABELS[e]) for e in ENTITY_TYPES]
+    assert all(not name.startswith("entity.") for name in names)
+    assert len(set(names)) == len(names)
+
+
+def test_the_types_polanon_0_6_adds_sit_in_groups_of_their_kind():
+    assert rendering.group_entities(ADDED_IN_POLANON_0_6) == [
+        ("entity_group.documents", ["DOCUMENT_NUMBER", "CUSTOMER_NUMBER", "CONTRACT_NUMBER"]),
+        ("entity_group.money", ["BUSINESS_DOCUMENT"]),
+    ]

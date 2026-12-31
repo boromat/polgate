@@ -183,10 +183,14 @@ ENTITY_LABELS = {
     "COORDINATES": "entity.coordinates",
     "KSEF": "entity.ksef",
     "CASE_REFERENCE": "entity.case_reference",
+    "CONTRACT_NUMBER": "entity.contract_number",
+    "CUSTOMER_NUMBER": "entity.customer_number",
+    "DOCUMENT_NUMBER": "entity.document_number",
+    "BUSINESS_DOCUMENT": "entity.business_document",
     "OTHER": "entity.other",
 }
 
-#: How the policy page groups the types, so 34 boxes read as six short lists. The last group takes
+#: How the policy page groups the types, so 38 boxes read as six short lists. The last group takes
 #: any type a later polanon adds and this map does not know yet.
 ENTITY_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
@@ -214,10 +218,13 @@ ENTITY_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "DRIVING_LICENCE",
             "TAX_ID",
             "COMPANY_ID",
+            "DOCUMENT_NUMBER",
+            "CUSTOMER_NUMBER",
+            "CONTRACT_NUMBER",
         ),
     ),
     ("entity_group.cases", ("CASE_NUMBER", "CASE_REFERENCE", "LAND_REGISTER", "PARCEL")),
-    ("entity_group.money", ("IBAN", "BANK_ACCOUNT", "CREDIT_CARD", "KSEF")),
+    ("entity_group.money", ("IBAN", "BANK_ACCOUNT", "CREDIT_CARD", "KSEF", "BUSINESS_DOCUMENT")),
     ("entity_group.contact", ("EMAIL", "PHONE", "LINK", "IP_ADDRESS", "MAC_ADDRESS")),
     ("entity_group.other", ("SECRET", "PLATE", "VIN", "OTHER")),
 )
