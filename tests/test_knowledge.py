@@ -354,6 +354,26 @@ async def test_a_person_named_in_the_chat_and_in_a_document_is_one_token(
     assert "zatwierdza <OSOBA_1> z działu kadr" in provider.knowledge()
 
 
+async def test_a_person_named_again_in_another_case_is_the_passages_person_too(
+    db_session, anonymizer, settings, admin, conversation
+):
+    """The mapping keeps the nominative, so the spelling of the message is new in every turn.
+
+    It gets a token in case no rule reads it; polanon writes the message with the person's first
+    token all the same, and the passage has to name the person by that one.
+    """
+    provider = Provider()
+    text = "Czy wniosek o urlop przekazać Janowi Kowalczykowi?"
+    await _turn(db_session, conversation, anonymizer, settings, provider, text)
+    await _published(db_session, anonymizer, settings, admin, LEAVE, provider)
+
+    await _turn(db_session, conversation, anonymizer, settings, provider, text)
+
+    message = provider.chats[-1]["messages"][-1]["content"]
+    assert message == "Czy wniosek o urlop przekazać <OSOBA_1:celownik>?"
+    assert "zatwierdza <OSOBA_1> z działu kadr" in provider.knowledge()
+
+
 async def test_the_knowledge_base_is_left_alone_when_the_policy_switches_it_off(
     db_session, anonymizer, settings, admin, conversation
 ):

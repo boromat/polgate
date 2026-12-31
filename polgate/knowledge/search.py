@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
 import httpx
@@ -44,7 +44,7 @@ from polgate.llm.openai_compat import LLMError, assert_no_raw_values, embed
 from polgate.models import KnowledgeChunk, KnowledgeDocument, Policy
 from polgate.retrieval.search import SearchUnavailableError
 from polgate.retrieval.select import Passage, Vector, choose, from_blob, rank, render, unit
-from polgate.tokens import WRITTEN_TOKEN_RE
+from polgate.tokens import WRITTEN_TOKEN_RE, base_token
 from polgate.vault.fingerprints import EXPIRED
 
 logger = logging.getLogger(__name__)
@@ -143,7 +143,7 @@ class KnowledgeSearch:
         return KnowledgeQuery(query.anonymized, dict(query.mapping), known)
 
     async def search(
-        self, query: KnowledgeQuery, question: str, mapping: Mapping[str, str]
+        self, query: KnowledgeQuery, question: str, mapping: Mapping[str, str], sent: str
     ) -> KnowledgeFound:
         """Choose the passages for the question and write them in the conversation's tokens.
 
@@ -152,6 +152,7 @@ class KnowledgeSearch:
             question: what the search looks for: the masked message, after the previous one.
             mapping: the turn's mapping once the message is masked, the names of ``query.known``
                 among it.
+            sent: the message as the provider receives it, masked with the conversation's tokens.
 
         Raises:
             SearchUnavailableError: ``refused`` when the question still holds an original value,
@@ -178,6 +179,7 @@ class KnowledgeSearch:
             [(candidates[p.position][0], candidates[p.position][1], p.text) for p in chosen],
             query,
             mapping,
+            sent,
         )
 
     async def _embed(
@@ -208,6 +210,7 @@ class KnowledgeSearch:
         chosen: Sequence[tuple[KnowledgeDocument, KnowledgeChunk, str]],
         query: KnowledgeQuery,
         mapping: Mapping[str, str],
+        sent: str,
     ) -> KnowledgeFound:
         """Write the chosen passages, with their titles, in the conversation's tokens.
 
@@ -221,10 +224,15 @@ class KnowledgeSearch:
         found = KnowledgeFound()
         translated: dict[str, str] = {}
         stable = pseudonyms()
+        used = {
+            token
+            for match in WRITTEN_TOKEN_RE.finditer(sent)
+            for token in (match.group(0), base_token(match))
+        }
         for token in sorted(held):
             value = held[token].value
             written = query.mapping.get(token)
-            existing = _conversation_token(written, value, token, conversation, stable)
+            existing = _conversation_token(written, value, token, conversation, stable, used)
             if existing is None:
                 existing = _next_token(token, conversation)
                 conversation[existing] = found.mapping[existing] = value
@@ -255,12 +263,18 @@ def _conversation_token(
     token: str,
     conversation: Mapping[str, str],
     stable: Pseudonyms,
+    used: Collection[str],
 ) -> str | None:
     """Return the conversation's token for a value of the base, or None when it has none.
 
     The value as the message wrote it is looked for first, then the value as the base holds it,
     then any value of the same type with the same stable token, which does not depend on the
     spelling: "Janowi Kowalskiemu" in the conversation is the base's "Jan Kowalski".
+
+    A conversation may hold several tokens of one person: polanon keeps the nominative, so the
+    message's "Janowi Kowalskiemu" got a token of its own from :meth:`KnowledgeSearch.prepare`,
+    while the message went out as ``<OSOBA_1:celownik>``. The token in ``used``, those of the
+    message as sent, is the one the passage takes, so the model reads one person in both.
     """
     entity_type = entity_type_for_token(token)
     same_type = {
@@ -268,17 +282,19 @@ def _conversation_token(
         for existing, held in conversation.items()
         if entity_type_for_token(existing) == entity_type
     }
-    for candidate in (written, value):
-        for existing, held in same_type.items():
-            if held == candidate:
-                return existing
+    found = [
+        existing
+        for candidate in (written, value)
+        for existing, held in same_type.items()
+        if held == candidate
+    ]
     for existing, held in same_type.items():
         try:
             if stable.token(held, entity_type) == token:
-                return existing
+                found.append(existing)
         except PseudonymCollisionError:
             continue
-    return None
+    return next((existing for existing in found if existing in used), next(iter(found), None))
 
 
 def _next_token(stable: str, conversation: Mapping[str, str]) -> str:
