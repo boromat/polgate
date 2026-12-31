@@ -6,9 +6,23 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-The hub requires polanon 0.7.1, which keeps a person first named in another case in the nominative:
-"zawarta z Piotrem Wiśniewskim" goes out as `zawarta z <OSOBA_1:narzędnik>`, and `<OSOBA_1>` alone
-in an answer comes back as "Piotr Wiśniewski". Mappings already in the vault restore as they did.
+## [0.5.2] - 2026-12-31
+
+The release to run with polanon 0.7.1. A data subject request now reaches file names, titles and
+text stored as typed, in every case of a name, and a name ends where its word ends: a request for
+Jan Nowak leaves Jan Nowakowski alone.
+
+When upgrading:
+
+- **polanon 0.7.1 is required.** The image has it, and pip installs it with the hub.
+- **Repeat the erasure requests answered before this release.** An earlier erasure may have left the
+  name in a title, a file name or a text stored as typed. The same request finds a whole name there
+  now, in every case, but not a surname alone in a text whose mapping expired.
+- **Check the policy page if the hub ran 0.5.1 with polanon 0.6.0 or later.** It switched on the
+  masking of invoice and order numbers by itself, and it stays on until an administrator unticks it.
+
+polanon 0.7 keeps a person first named in another case in the nominative: "zawarta z Piotrem
+Wiśniewskim" goes out as `zawarta z <OSOBA_1:narzędnik>`, and `<OSOBA_1>` alone in an answer comes back as "Piotr Wiśniewski". Mappings already in the vault restore as they did.
 The data subject requests and the knowledge base read the name as it is kept now.
 
 ### Added

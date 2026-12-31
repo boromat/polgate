@@ -21,8 +21,10 @@ dated 2026-12-07, requires polanon 0.4.6, builds the masking guards once per pro
 polanon's arbiter as `ARBITER`, off by default, and runs the image on Python 3.14 (see *0.5.0*).
 Version 0.5.1, dated 2026-12-14, is the one to run with polanon 0.5.0, which its image is built
 with: it erases a surname written alone as 0.5.0 masks it, names the six types 0.5.0 adds and
-passes its tests with `httpx2` (see *0.5.1*). What is left is under *Known detection gaps* and
-under *After MVP*.
+passes its tests with `httpx2` (see *0.5.1*). Version 0.5.2, dated 2026-12-31, requires polanon
+0.7.1, reaches file names, titles and text stored as typed with a data subject request, and ends a
+name where its word ends (see *0.5.2*). What is left is under *Known detection gaps* and under
+*After MVP*.
 
 Read `CLAUDE.md` (rules) and `docs/ARCHITECTURE.md` (data flow) first. Run `/env-check` at the start
 of a session and `/quality-gate` before every commit, and `/pii-safety-review` as well for anything
@@ -328,7 +330,8 @@ and before the tag against 0.5.0 from PyPI, in a fresh venv.
   against its person's row, so once that row expires before the surname's own, the token is
   replaced with the expired marker on replay although the surname's row could still restore it.
 
-### Unreleased: polanon 0.7.1
+### 0.5.2 (2026-12-31): polanon 0.7.1
+Tested against polanon 0.7.0 as the changes were made and against 0.7.1 from PyPI for the release.
 - [x] polanon 0.7.0 as the lower bound. A person first named in another case is kept in the
       nominative: "Piotrem Wiśniewskim" goes out as `<OSOBA_1:narzędnik>` and the vault holds "Piotr
       Wiśniewski". Every reader of masked text took such a token already (`WRITTEN_TOKEN_RE`); three
@@ -359,6 +362,8 @@ and before the tag against 0.5.0 from PyPI, in a fresh venv.
 - [x] polanon 0.7.1 as the lower bound. `mask_known_values` finds a person's whole name in every
       case, so a message sent while masking was off is replayed masked, "Piotrem Wiśniewskim" as
       `<OSOBA_1:narzędnik>`; before, "Piotrem" stayed readable beside the surname's token.
+- [x] The release commit: `polgate.__version__` 0.5.2 and the dated `CHANGELOG.md` heading.
+- [ ] The tag `v0.5.2`, once the commit is on `main` and CI passed there.
 - Left readable in such a replayed text: the first name in a file name joined with "_",
   "CV_Piotrem_Wiśniewskim.pdf", and a declined one polanon cannot decline, "Johnem Smithem".
 - Still matched too much: a double surname in capitals or joined, "JAN NOWAK-KOWALSKI" and
