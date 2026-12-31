@@ -27,12 +27,14 @@ FORBIDDEN = ("polgate", "fastapi", "sqlmodel", "sqlalchemy", "starlette", "jinja
 
 #: Modules allowed to import a third-party package at module level, and what they may import.
 #: The judges that talk to a server and the OpenAI-compatible gateway (polanon[gateway], since
-#: 0.3.6) need an HTTP client, and the Haystack components need Haystack; each comes with its own
-#: extra. `polanon/__init__` never imports any of them, so `import polanon` stays dependency-free.
+#: 0.3.6) need an HTTP client, the gateway a server, uvicorn, and the Haystack components need
+#: Haystack; each comes with its own extra. `polanon/__init__` never imports any of them, so
+#: `import polanon` stays dependency-free.
 ALLOWED_EXTERNAL = {
     ("judge/ollama.py", "httpx"),
     ("judge/remote.py", "httpx"),
     ("gateway/app.py", "httpx"),
+    ("gateway/_server.py", "uvicorn"),
     ("integrations/haystack.py", "haystack"),
 }
 

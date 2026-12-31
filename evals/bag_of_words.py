@@ -11,14 +11,17 @@ import hashlib
 import re
 
 DIMENSIONS = 256
-_WORD = re.compile(r"<[A-Z_]+_\d+>|[^\W\d_]{3,}|\d+")
+_WORD = re.compile(r"<[A-Z_]+_\d+(?::[^\W\d_]+){0,2}>|[^\W\d_]{3,}|\d+")
 
 
 def vector(text: str) -> list[float]:
-    """Return the text as counts of its hashed word stems (first five letters), tokens whole."""
+    """Return the text as counts of its hashed word stems (first five letters), tokens whole.
+
+    A token counts the same in every case: ``<OSOBA_1:narzędnik>`` as ``<OSOBA_1>``.
+    """
     counts = [0.0] * DIMENSIONS
     for word in _WORD.findall(text):
-        stem = word if word.startswith("<") else word.casefold()[:5]
+        stem = word.split(":")[0].rstrip(">") if word.startswith("<") else word.casefold()[:5]
         digest = hashlib.sha256(stem.encode()).digest()
         counts[int.from_bytes(digest[:4], "big") % DIMENSIONS] += 1.0
     return counts

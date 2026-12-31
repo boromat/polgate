@@ -138,6 +138,8 @@ stawia fragment z odpowiedzią na pierwszym miejscu przy każdym pytaniu.
   w załącznikach.
 - **Stabilne tokeny**: ta sama osoba pozostaje `<OSOBA_1>` tak długo, jak sejf przechowuje
   mapowanie (domyślnie 30 dni), więc model może się do niej odnosić w kolejnych turach rozmowy.
+  Wymieniona najpierw jako „Piotrem Wiśniewskim” wychodzi jako `<OSOBA_1:narzędnik>`: to ten sam
+  token, z dopisanym przypadkiem.
 - **Imiona wracają w dobrym przypadku**: model dopisuje po tokenie przypadek, w jakim stoi osoba,
   `<OSOBA_1:wołacz>`, więc na „Odpisz Janowi Kowalskiemu” odpowiedź zaczyna się od „Szanowny Panie
   Janie Kowalski”, a nie powtarza imienia w formie z wiadomości. Pracownik, który używa huba po

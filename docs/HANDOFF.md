@@ -2,7 +2,7 @@
 
 Status: steps 1-12 are done and tested. The masking engine that steps 3-5 and 12 built lived here as
 `piianon/` and is now a library of its own, [polanon](https://github.com/boromat/polanon), which the
-hub installs from PyPI, now at 0.4.6 or later. Version 0.1.0 was released on 2026-11-03: the
+hub installs from PyPI, now at 0.7.0 or later. Version 0.1.0 was released on 2026-11-03: the
 repository is public and the image is on GitHub Container Registry. Version 0.2.0, dated
 2026-11-13, adds the search in long attachments, `start.bat` to run the hub on Windows and a leak
 evaluation that measures what reaches the provider, requires polanon 0.3.3, which fixed every leak
@@ -319,14 +319,37 @@ and before the tag against 0.5.0 from PyPI, in a fresh venv.
       *Pitfalls*).
 - [x] The release: `polgate.__version__` 0.5.1 and the dated `CHANGELOG.md` heading in one
       commit, the tag `v0.5.1` once CI on `main` passed.
-- [ ] Once the hub requires polanon 0.5.0: put "I C 1234/24" on `must_not_leak` of `court-case`,
-      drop `SURNAME_TOKENS` and its skip in `tests/test_subjects.py`, and consider polanon's
-      `entity_type_for_token`, which reads a surname's key from 0.5.0, in place of
-      `polgate.tokens.entity_type_of`.
+- [x] Once the hub requires polanon 0.5.0: put "I C 1234/24" on `must_not_leak` of `court-case`
+      and drop `SURNAME_TOKENS` and its skip in `tests/test_subjects.py` (done with 0.7.0, below).
+- [ ] Consider polanon's `entity_type_for_token`, which reads a surname's key from 0.5.0, in place
+      of `polgate.tokens.entity_type_of`.
 - Left as they are, both erring on the safe side: a queued message, which has no masked text yet,
   keeps a surname another person bears too; and a text holding a surname's token is checked
   against its person's row, so once that row expires before the surname's own, the token is
   replaced with the expired marker on replay although the surname's row could still restore it.
+
+### Unreleased: polanon 0.7.0
+- [x] polanon 0.7.0 as the lower bound. A person first named in another case is kept in the
+      nominative: "Piotrem Wiśniewskim" goes out as `<OSOBA_1:narzędnik>` and the vault holds "Piotr
+      Wiśniewski". Every reader of masked text took such a token already (`WRITTEN_TOKEN_RE`); three
+      places relied on the vault holding the name as typed.
+- [x] `subjects._learn_written_cases` reads the cases a name was written in from the masked texts,
+      so a queued message and a text whose mapping expired are found by them again.
+- [x] The export restores each token in its case (`polanon.stream_restore.restored`), not as the
+      mapping holds it.
+- [x] `knowledge.search._conversation_token` prefers the token the message went out with. The
+      message's own spelling is no value of the mapping any more, so `prepare` gave it a second
+      token, and the passage named the person by that one.
+- [x] The four types 0.6.0 adds are named and grouped, and `OFF_BY_DEFAULT` follows polanon's
+      `DEFAULT_ENABLED`, which leaves `BUSINESS_DOCUMENT` off; the leak evaluation failed on three
+      numbers of invoices and orders the hub had masked.
+- [x] A policy that names only types polanon does not know is read as masking off, which the pages
+      say; polanon raises for it since 0.6.0 (`policy_loader.enabled_entities`).
+- [ ] Erasing a person leaves the name in the encrypted title of a knowledge base document whose
+      file name has it in another case, "regulamin Janem Wróblem.txt": the base holds the nominative
+      and its tokens carry no case, so no spelling tells the form. True of earlier versions too.
+- [ ] With a knowledge base that knows the person, a name first written in another case is kept in
+      that case: `KnowledgeSearch.prepare` hands the spelling to the masking as a known value.
 
 ### Search in long attachments (in 0.2.0)
 - [x] Search in long attachments, stage A: the files of one conversation. A file over the

@@ -348,7 +348,7 @@
       "Jakie argumenty może podnieść Duda w odpowiedzi na pozew?",
       "Baranowi zależy na szybkim terminie rozprawy, co doradzisz?"
     ],
-    "must_not_leak": ["Wojciech Baran", "Renata Duda", "Duda", "Baranowi"],
+    "must_not_leak": ["I C 1234/24", "Wojciech Baran", "Renata Duda", "Duda", "Baranowi"],
     "must_survive": ["pozwu o zapłatę 18 000 zł", "odpowiedzi na pozew"]
   },
   {

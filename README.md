@@ -128,7 +128,8 @@ own puts the passage with the answer first for every question.
   regulation names is masked in the question too. Needs `EMBEDDING_MODEL`, like the search in
   attachments.
 - **Stable tokens**: the same person is `<OSOBA_1>` for as long as the vault keeps the mapping (30 days
-  by default), so the model can reason about them across turns.
+  by default), so the model can reason about them across turns. Named first as "Piotrem
+  Wiśniewskim", a person goes out as `<OSOBA_1:narzędnik>`: the same token, with the case.
 - **Names come back in the right case**: the model writes the case a person stands in after the
   token, `<OSOBA_1:wołacz>`, and "Odpisz Janowi Kowalskiemu" gets an answer that opens "Szanowny
   Panie Janie Kowalski" rather than repeating the name in the form the message had. An employee
