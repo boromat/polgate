@@ -136,6 +136,7 @@ def find(session: Session, value: str) -> SubjectReport:
     ]
     report.knowledge_tokens = _matches(stable, value, knowledge)
     report.forms.update(report.knowledge_tokens.values())
+    _learn_written_cases(session, report)
     _find_messages(session, report)
     _find_files(session, report)
     _find_pending(session, report)
@@ -241,6 +242,27 @@ def _tokens_of(text: str) -> set[str]:
     }
 
 
+def _learn_written_cases(session: Session, report: SubjectReport) -> None:
+    """Add every case the person's whole name was written in to the spellings looked for.
+
+    polanon keeps a name first met in another case in the nominative: "Piotrem Wiśniewskim" is
+    ``<OSOBA_1:narzędnik>`` and the mapping holds "Piotr Wiśniewski". The masked texts tell the
+    case, and the spelling finds what has no token to go by: a queued message, and a text whose
+    mapping expired. A surname alone is left out, since another person may bear it.
+    """
+    texts = [
+        *session.exec(select(Message.conversation_id, Message.content_sent)).all(),
+        *session.exec(select(FileAsset.conversation_id, FileAsset.text_sent)).all(),
+    ]
+    for conversation_id, masked in texts:
+        own = report.tokens.get(conversation_id, {})
+        report.forms.update(
+            restored(match.group(0), own)
+            for match in WRITTEN_TOKEN_RE.finditer(masked)
+            if match["part"] is None and " " in own.get(base_token(match), "")
+        )
+
+
 def _find_messages(session: Session, report: SubjectReport) -> None:
     for message in session.exec(select(Message).order_by(col(Message.id))).all():
         tokens = report.tokens.get(message.conversation_id, {})
@@ -306,23 +328,23 @@ def export(session: Session, report: SubjectReport) -> str:
         return conversations[conversation_id]
 
     for message in report.messages:
-        restored, by_token = _restored(message.content_sent, report.tokens, message.conversation_id)
+        text, by_token = _written_out(message.content_sent, report.tokens, message.conversation_id)
         item: dict[str, object] = {
             "id": message.id,
             "role": message.role.value,
             "created_at": message.created_at.isoformat(),
-            "text": restored if by_token else vault.decrypt(message.content_original_enc),
+            "text": text if by_token else vault.decrypt(message.content_original_enc),
             "as_typed": not by_token,
         }
         messages = conversation(message.conversation_id)["messages"]
         if isinstance(messages, list):
             messages.append(item)
     for asset in report.files:
-        restored, by_token = _restored(asset.text_sent, report.tokens, asset.conversation_id)
+        text, by_token = _written_out(asset.text_sent, report.tokens, asset.conversation_id)
         file_item: dict[str, object] = {
             "id": asset.id,
             "created_at": asset.created_at.isoformat(),
-            "text": restored if by_token else vault.decrypt(asset.text_original_enc),
+            "text": text if by_token else vault.decrypt(asset.text_original_enc),
             "as_typed": not by_token,
         }
         files = conversation(asset.conversation_id)["files"]
@@ -349,14 +371,18 @@ def export(session: Session, report: SubjectReport) -> str:
     )
 
 
-def _restored(
+def _written_out(
     text: str, tokens: Mapping[int, Mapping[str, str]], conversation_id: int
 ) -> tuple[str, bool]:
-    """Write the person's tokens of one conversation out in a masked text, and say if any was."""
+    """Write the person's tokens of one conversation out in a masked text, and say if any was.
+
+    Each is restored as polanon restores it, in the case after its colon, so the text reads as it
+    was typed: "zawarta z Piotrem Wiśniewskim" for ``zawarta z <OSOBA_1:narzędnik>``.
+    """
     own = tokens.get(conversation_id, {})
     if not _tokens_of(text) & own.keys():
         return text, False
-    return _replace_tokens(text, own), True
+    return restored(text, own), True
 
 
 def _replace_tokens(text: str, replacements: Mapping[str, str]) -> str:
